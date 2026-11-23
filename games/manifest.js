@@ -1,6 +1,6 @@
 /* 自动生成，请勿手改 —— 运行 node scan.js 或双击「刷新游戏列表.bat」更新 */
 window.FISH_ARCADE_MANIFEST = {
-  "generatedAt": "2026-11-21T06:12:50.563Z",
+  "generatedAt": "2026-11-23T01:18:03.347Z",
   "games": [
     {
       "file": "code_artifact.html",
@@ -12,7 +12,7 @@ window.FISH_ARCADE_MANIFEST = {
       "file": "lava_guardian_td.html",
       "title": "熔渣守卫 · 塔防",
       "desc": "",
-      "size": 43710
+      "size": 50525
     },
     {
       "file": "lingshe.html",
@@ -49,6 +49,12 @@ window.FISH_ARCADE_MANIFEST = {
       "title": "像素吞噬者 · 贪吃蛇",
       "desc": "",
       "size": 11778
+    },
+    {
+      "file": "prism_duel_pong.html",
+      "title": "光盾对撞 · 双人乒乓",
+      "desc": "",
+      "size": 23124
     },
     {
       "file": "rainbow_island_adventure.html",
@@ -102,7 +108,7 @@ window.FISH_ARCADE_MANIFEST = {
       "file": "找牛挑战.html",
       "title": "找牛 · 无限关卡",
       "desc": "",
-      "size": 20946
+      "size": 29554
     },
     {
       "file": "死考·场景互动版.html",

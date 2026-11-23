@@ -203,4 +203,14 @@ window.FISH_ARCADE_GAMES = [
         tone: 'amber',
         scoreKey: 'lava_guardian_best'
     },
+    {
+        file: 'prism_duel_pong.html',
+        title: '光盾对撞 · 双人乒乓',
+        en: 'Prism Duel · Two-Player Pong',
+        icon: '🏓',
+        desc: '一块键盘两个人玩的霓虹乒乓：蓝方 W/S、红方 ↑/↓ 控制光盾，把球打回去。命中点越靠边角度越刁，球速一轮轮加快，先得 7 分者获胜；街机模式拼手感，经典模式更适合新手。',
+        tags: ['双人', '竞技', '街机'],
+        tone: 'cyan',
+        scoreKey: null
+    },
 ];
