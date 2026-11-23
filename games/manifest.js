@@ -1,6 +1,6 @@
 /* 自动生成，请勿手改 —— 运行 node scan.js 或双击「刷新游戏列表.bat」更新 */
 window.FISH_ARCADE_MANIFEST = {
-  "generatedAt": "2026-11-23T01:18:03.347Z",
+  "generatedAt": "2026-11-23T01:34:58.296Z",
   "games": [
     {
       "file": "code_artifact.html",
@@ -54,7 +54,7 @@ window.FISH_ARCADE_MANIFEST = {
       "file": "prism_duel_pong.html",
       "title": "光盾对撞 · 双人乒乓",
       "desc": "",
-      "size": 23124
+      "size": 25445
     },
     {
       "file": "rainbow_island_adventure.html",

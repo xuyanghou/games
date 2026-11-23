@@ -82,8 +82,8 @@
                 <p id="ovDesc">两块光盾，来回挡球。<br>把球打回去 —— 球速会越来越快，谁先漏球谁输。</p>
                 <div class="big" id="ovBig" style="display:none"></div>
                 <div class="keys" id="ovKeys">
-                    <div class="kcol"><div>W</div><div>S</div><span>蓝方 上下</span></div>
-                    <div class="kcol"><div>↑</div><div>↓</div><span>红方 上下</span></div>
+                    <div class="kcol"><div>W</div><div>S</div><span>蓝方 按住移动</span></div>
+                    <div class="kcol"><div>↑</div><div>↓</div><span>红方 按住移动</span></div>
                 </div>
                 <button class="btn" id="ovBtn">开始对撞</button>
             </div>
@@ -97,8 +97,8 @@
     </div>
 
     <div class="hint">
-        <b>蓝方</b>：<b>W</b> / <b>S</b> 控制光盾　　<span class="p2"><b>红方</b>：<b>↑</b> / <b>↓</b> 控制光盾</span><br>
-        球撞到光盾边缘会获得加速与转向，角度越刁越难接；每局先得 <b>7</b> 分者获胜
+        <b>蓝方</b>：按住 <b>W</b> / <b>S</b> 上下移动　　<span class="p2"><b>红方</b>：按住 <b>↑</b> / <b>↓</b> 上下移动</span><br>
+        击球瞬间<b>带着方向搓一下</b>可以打出旋转球；球速一轮轮加快，每局先得 <b>7</b> 分者获胜
     </div>
 </div>
 
@@ -188,17 +188,25 @@
     }
 
     /* ================= 更新 ================= */
+    /* 光盾移动：dir 为 -1/0/1，按住即持续移动，撞墙自动停住 */
+    function movePaddle(p, dir, dt) {
+        if (dir === 0) { p.vy = 0; p.target = p.y; return; }
+        const half = p.h / 2;
+        const prevY = p.y;
+        p.y += dir * PADDLE_SPEED * dt;
+        /* 上下边界：贴边就停 */
+        if (p.y < half) p.y = half;
+        if (p.y > H - half) p.y = H - half;
+        p.vy = (p.y - prevY) / Math.max(dt, 0.0001);
+        p.target = p.y;
+    }
+
     function update(dt) {
         if (state !== 'play' || paused) return;
 
-        /* 玩家控制 */
-        p1.target = clamp(p1.target, p1.h / 2, H - p1.h / 2);
-        p2.target = clamp(p2.target, p2.h / 2, H - p2.h / 2);
-        const ease = 14;
-        p1.y += (p1.target - p1.y) * Math.min(1, ease * dt);
-        p2.y += (p2.target - p2.y) * Math.min(1, ease * dt);
-        p1.vy = (p1.target - p1.y);
-        p2.vy = (p2.target - p2.y);
+        /* 玩家控制：按住方向键持续移动，速度上限保证操控跟手 */
+        movePaddle(p1, (keys['w'] ? -1 : 0) + (keys['s'] ? 1 : 0), dt);
+        movePaddle(p2, (keys['arrowup'] ? -1 : 0) + (keys['arrowdown'] ? 1 : 0), dt);
 
         /* 球 */
         ball.trail.push({ x: ball.x, y: ball.y });
@@ -279,7 +287,9 @@
         const rel = clamp((ball.y - (py - half)) / p.h, 0, 1);   // 0=顶 1=底
         const offset = rel * 2 - 1;                               // -1..1
         const base = mode === 'classic' ? offset * 0.55 : offset * 0.95;
-        const ang = base * 1.15;                                  // -1.15..1.15 弧度
+        /* 搓球：光盾正在移动时追加旋转角度，手感更主动 */
+        const spin = clamp(p.vy / PADDLE_SPEED, -1, 1) * (mode === 'classic' ? 0.12 : 0.30);
+        const ang = clamp(base + spin, -1.2, 1.2);                // 限制最大角度
 
         const sp = Math.min(SPEED_MAX, ball.speed * 1.07 + 12);
         ball.speed = sp;
@@ -337,31 +347,42 @@
 
     /* ================= 输入 ================= */
     const keys = {};
+    /* 光盾移动速度：按住方向键持续移动（px/秒） */
+    const PADDLE_SPEED = 620;
     window.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
         keys[k] = true;
-        if (k === 'w') { p1.target -= 34; e.preventDefault(); }
-        if (k === 's') { p1.target += 34; e.preventDefault(); }
-        if (k === 'arrowup') { p2.target -= 34; e.preventDefault(); }
-        if (k === 'arrowdown') { p2.target += 34; e.preventDefault(); }
-        if (k === 'p') { togglePause(); }
-        if (k === ' ' && state === 'play') { e.preventDefault(); }
+        if (k === 'w' || k === 's' || k === 'arrowup' || k === 'arrowdown') e.preventDefault();
+        if (k === 'p') togglePause();
+        if (k === ' ' && state === 'play') e.preventDefault();
     });
     window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+    /* 切到别的窗口时松开所有键，避免光盾卡住一直往上跑 */
+    window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
     function togglePause() {
         paused = !paused;
         document.getElementById('pauseBtn').textContent = paused ? '▶ 继续' : '⏸ 暂停';
     }
 
-    /* 触摸：左侧控制蓝方，右侧控制红方 */
+    /* 触摸/鼠标拖动：手指按在哪边就控制哪边，光盾跟随拖动 */
+    const touchIds = { p1: null, p2: null };
     function onPointer(e) {
         e.preventDefault();
         if (state !== 'play') return;
         const r = cv.getBoundingClientRect();
         const y = (e.clientY - r.top) / r.height * H;
-        if ((e.clientX - r.left) / r.width * W < W / 2) p1.target = y;
-        else p2.target = y;
+        const isLeft = (e.clientX - r.left) / r.width * W < W / 2;
+        const p = isLeft ? p1 : p2;
+        const half = p.h / 2;
+        p.y = clamp(y, half, H - half);
+        p.target = p.y;
+    }
+    function onPointerMove(e) {
+        if (state !== 'play') return;
+        /* 只有按住时才跟随 */
+        if (e.pressure === 0 && e.buttons === 0 && e.pointerType === 'mouse') return;
+        onPointer(e);
     }
 
     /* ================= 渲染 ================= */
@@ -447,6 +468,21 @@
     function drawPaddle(p) {
         const half = p.h / 2;
         ctx.save();
+        /* 移动残影：速度越快残影越长，让搓球手感看得见 */
+        const mv = clamp(p.vy / PADDLE_SPEED, -1, 1);
+        if (Math.abs(mv) > 0.05) {
+            const len = Math.abs(mv) * 34;
+            ctx.globalAlpha = Math.abs(mv) * 0.35;
+            ctx.fillStyle = p.color;
+            for (let i = 1; i <= 3; i++) {
+                const off = -mv * len * (i / 3);
+                ctx.beginPath();
+                if (ctx.roundRect) ctx.roundRect(p.x - p.w / 2, p.y - half + off, p.w, p.h, 7);
+                else ctx.rect(p.x - p.w / 2, p.y - half + off, p.w, p.h);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
         ctx.shadowColor = p.color; ctx.shadowBlur = 16;
         const g = ctx.createLinearGradient(p.x - p.w / 2, 0, p.x + p.w / 2, 0);
         g.addColorStop(0, p.color);
@@ -460,6 +496,18 @@
         /* 中央高亮条 */
         ctx.fillStyle = 'rgba(255,255,255,0.5)';
         ctx.fillRect(p.x - p.w / 2, p.y - 2, p.w, 4);
+        /* 搓球指示：高速移动时盾边亮起箭头，提示这一拍会带旋转 */
+        if (Math.abs(mv) > 0.35) {
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.beginPath();
+            const ay = p.y + mv * (half - 9);
+            const dir = mv > 0 ? 1 : -1;
+            ctx.moveTo(p.x, ay + dir * 7);
+            ctx.lineTo(p.x - 5, ay - dir * 2);
+            ctx.lineTo(p.x + 5, ay - dir * 2);
+            ctx.closePath();
+            ctx.fill();
+        }
         ctx.restore();
     }
 
@@ -506,6 +554,7 @@
         });
 
         cv.addEventListener('pointerdown', onPointer, { passive: false });
+        cv.addEventListener('pointermove', onPointerMove, { passive: false });
     }
 
     let toastMsg = '', toastLife = 0;
