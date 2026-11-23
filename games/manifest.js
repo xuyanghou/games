@@ -1,6 +1,6 @@
 /* 自动生成，请勿手改 —— 运行 node scan.js 或双击「刷新游戏列表.bat」更新 */
 window.FISH_ARCADE_MANIFEST = {
-  "generatedAt": "2026-11-23T01:50:50.359Z",
+  "generatedAt": "2026-11-23T10:58:17.180Z",
   "games": [
     {
       "file": "code_artifact.html",
@@ -55,6 +55,12 @@ window.FISH_ARCADE_MANIFEST = {
       "title": "光盾对撞 · 双人乒乓",
       "desc": "",
       "size": 29283
+    },
+    {
+      "file": "puppy_run.html",
+      "title": "小狗快跑 - Puppy Run",
+      "desc": "",
+      "size": 51608
     },
     {
       "file": "rainbow_island_adventure.html",

@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小狗快跑 - Puppy Run</title>
+    <!-- 引入 Tailwind CSS 用于构建简洁响应式的 UI 界面 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入谷歌可爱圆体字 -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none; /* 防止移动端浏览器默认滑动刷新或缩放 */
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', 'Noto Sans SC', sans-serif;
+            background-color: #87CEEB;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 按钮动效与立体阴影 */
+        .btn-cute {
+            transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 0 #d97706, 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+        .btn-cute:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #d97706, 0 14px 24px rgba(0, 0, 0, 0.25);
+        }
+        .btn-cute:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #d97706, 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        /* 浮动动画 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(-1deg); }
+            50% { transform: translateY(-8px) rotate(1deg); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        /* 弹窗弹出动画 */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .animate-pop {
+            animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* 状态栏毛玻璃 */
+        .glass-pill {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(8px);
+            border: 3px solid #ffffff;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 主游戏画布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 顶部实时状态 HUD -->
+    <div id="hud" class="absolute top-0 left-0 right-0 p-4 sm:p-6 flex justify-between items-start pointer-events-none z-10">
+        <!-- 左侧分数与最高分 -->
+        <div class="flex flex-col gap-2">
+            <div class="glass-pill px-4 py-2 rounded-2xl flex items-center gap-3">
+                <span class="text-2xl">🦴</span>
+                <div>
+                    <div class="text-xs font-bold text-amber-700 uppercase tracking-wider">当前得分</div>
+                    <div id="scoreDisplay" class="text-2xl sm:text-3xl font-black text-amber-500 leading-none">0</div>
+                </div>
+            </div>
+            <div class="glass-pill px-3.5 py-1.5 rounded-xl flex items-center gap-2 self-start">
+                <span class="text-base">🏆</span>
+                <span class="text-xs font-bold text-slate-500">最高:</span>
+                <span id="highScoreDisplay" class="text-sm font-extrabold text-slate-700">0</span>
+            </div>
+        </div>
+
+        <!-- 中间道具激活进度条 (激活超级飞盘时显示) -->
+        <div id="powerupIndicator" class="hidden glass-pill px-4 py-2 rounded-2xl flex flex-col items-center gap-1 border-amber-400">
+            <div class="flex items-center gap-1.5 text-sm font-black text-purple-600">
+                <span>🥏</span>
+                <span>超级飞盘无敌 & 双倍!</span>
+            </div>
+            <div class="w-32 sm:w-44 h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div id="powerupBar" class="h-full bg-gradient-to-r from-purple-500 via-pink-500 to-amber-400 w-full transition-all duration-75"></div>
+            </div>
+        </div>
+
+        <!-- 右侧控制按钮组 (静音开关) -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="muteBtn" class="glass-pill w-12 h-12 rounded-2xl flex items-center justify-center text-2xl hover:scale-105 active:scale-95 transition cursor-pointer" title="声音开关">
+                🔊
+            </button>
+        </div>
+    </div>
+
+    <!-- 开始游戏遮罩界面 -->
+    <div id="startScreen" class="absolute inset-0 bg-sky-950/30 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 z-20">
+        <div class="bg-white/95 border-4 border-amber-300 rounded-3xl p-6 sm:p-10 max-w-md w-full text-center shadow-2xl animate-pop">
+            <div class="inline-block bg-amber-100 text-amber-700 font-bold px-4 py-1 rounded-full text-sm mb-3">
+                🐶 3D 萌宠无尽跑酷
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-black text-amber-500 drop-shadow-sm mb-2 animate-float tracking-tight">
+                小狗快跑
+            </h1>
+            <p class="text-slate-500 font-medium text-sm sm:text-base mb-6">
+                Puppy Run · 收集美味骨头，躲避公园障碍！
+            </p>
+
+            <!-- 操作指南卡片 -->
+            <div class="bg-amber-50/90 rounded-2xl p-4 mb-6 border-2 border-amber-100 text-left">
+                <div class="text-xs font-extrabold text-amber-800 uppercase mb-2.5 text-center">操作方式 (键盘 / 触屏滑动)</div>
+                <div class="grid grid-cols-3 gap-2 text-center text-xs sm:text-sm font-bold text-slate-700">
+                    <div class="bg-white p-2.5 rounded-xl shadow-sm">
+                        <div class="text-lg mb-1">⬅️ ➡️</div>
+                        <div>切换三道</div>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl shadow-sm">
+                        <div class="text-lg mb-1">⬆️</div>
+                        <div>跳跃跨栏</div>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl shadow-sm">
+                        <div class="text-lg mb-1">⬇️</div>
+                        <div>低头滑行</div>
+                    </div>
+                </div>
+            </div>
+
+            <button id="startBtn" class="btn-cute w-full py-4 bg-gradient-to-b from-amber-400 to-amber-500 text-white font-black text-xl sm:text-2xl rounded-2xl cursor-pointer tracking-wide">
+                🐾 开始奔跑
+            </button>
+        </div>
+    </div>
+
+    <!-- 游戏结束结算弹窗 -->
+    <div id="gameOverScreen" class="hidden absolute inset-0 bg-slate-900/50 backdrop-blur-sm flex flex-col items-center justify-center p-4 z-30">
+        <div class="bg-white border-4 border-amber-300 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl animate-pop">
+            <div class="text-5xl mb-2">🐕‍🦺💫</div>
+            <h2 class="text-3xl font-black text-slate-800 mb-1">哎呀，撞到啦！</h2>
+            <p id="newRecordBadge" class="hidden inline-block bg-gradient-to-r from-amber-400 to-orange-500 text-white text-xs font-black px-3 py-1 rounded-full mb-3 animate-bounce">
+                🎉 破纪录啦！新最高分！
+            </p>
+
+            <div class="bg-slate-50 rounded-2xl p-4 my-4 border-2 border-slate-100 flex justify-around items-center">
+                <div>
+                    <div class="text-xs font-bold text-slate-400">本局得分</div>
+                    <div id="finalScore" class="text-3xl font-black text-amber-500">0</div>
+                </div>
+                <div class="w-0.5 h-10 bg-slate-200"></div>
+                <div>
+                    <div class="text-xs font-bold text-slate-400">收集骨头</div>
+                    <div id="finalBones" class="text-3xl font-black text-sky-500">0</div>
+                </div>
+            </div>
+
+            <div class="text-sm font-bold text-slate-500 mb-6">
+                历史最高分: <span id="finalBestScore" class="text-amber-600 font-black">0</span>
+            </div>
+
+            <button id="restartBtn" class="btn-cute w-full py-4 bg-gradient-to-b from-amber-400 to-amber-500 text-white font-black text-xl rounded-2xl cursor-pointer">
+                🔄 再来一局
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. Web Audio API 合成音效系统 (无需任何外部音频文件)
+ * ============================================================================
+ */
+class SoundSystem {
+    constructor() {
+        this.ctx = null;
+        this.isMuted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+                this.ctx = new AudioCtx();
+            }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.isMuted = !this.isMuted;
+        return this.isMuted;
+    }
+
+    // 切换跑道咻咻声
+    playSwitch() {
+        if (this.isMuted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(280, now);
+            osc.frequency.exponentialRampToValueAtTime(450, now + 0.08);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.09);
+        } catch (e) {}
+    }
+
+    // 跳跃音效
+    playJump() {
+        if (this.isMuted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(240, now);
+            osc.frequency.exponentialRampToValueAtTime(620, now + 0.18);
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.19);
+        } catch (e) {}
+    }
+
+    // 滑行音效
+    playSlide() {
+        if (this.isMuted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(380, now);
+            osc.frequency.exponentialRampToValueAtTime(140, now + 0.16);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.17);
+        } catch (e) {}
+    }
+
+    // 吃到骨头清脆叮咚声
+    playBone() {
+        if (this.isMuted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, now);
+            osc.frequency.setValueAtTime(1174.66, now + 0.06); // A5 -> D6
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.19);
+        } catch (e) {}
+    }
+
+    // 吃到超级飞盘道具和弦音
+    playPowerup() {
+        if (this.isMuted || !this.ctx) return;
+        try {
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+            notes.forEach((freq, idx) => {
+                const now = this.ctx.currentTime + idx * 0.05;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.26);
+            });
+        } catch (e) {}
+    }
+
+    // 无敌撞飞障碍物音效
+    playSmash() {
+        if (this.isMuted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.exponentialRampToValueAtTime(55, now + 0.15);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.16);
+        } catch (e) {}
+    }
+
+    // 游戏结束撞击音效
+    playCrash() {
+        if (this.isMuted || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.38);
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.38);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.4);
+        } catch (e) {}
+    }
+}
+
+/**
+ * ============================================================================
+ * 2. 核心游戏配置与透视投影计算
+ * ============================================================================
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const sound = new SoundSystem();
+
+// UI 元素引用
+const scoreDisplay = document.getElementById('scoreDisplay');
+const highScoreDisplay = document.getElementById('highScoreDisplay');
+const powerupIndicator = document.getElementById('powerupIndicator');
+const powerupBar = document.getElementById('powerupBar');
+const startScreen = document.getElementById('startScreen');
+const gameOverScreen = document.getElementById('gameOverScreen');
+const finalScoreEl = document.getElementById('finalScore');
+const finalBonesEl = document.getElementById('finalBones');
+const finalBestScoreEl = document.getElementById('finalBestScore');
+const newRecordBadge = document.getElementById('newRecordBadge');
+const muteBtn = document.getElementById('muteBtn');
+
+// 本地最高分存储键
+const HIGH_SCORE_KEY = 'puppy_run_high_score_v1';
+let highScore = parseInt(localStorage.getItem(HIGH_SCORE_KEY)) || 0;
+highScoreDisplay.textContent = highScore;
+
+// 游戏全局状态
+let gameState = 'START'; // 'START' | 'PLAYING' | 'GAMEOVER'
+let width = window.innerWidth;
+let height = window.innerHeight;
+let lastTime = 0;
+
+// 速度与进度参数
+let baseSpeed = 14;         // 基础前进速度 (世界单位/秒)
+let currentSpeed = 14;
+let distanceTraveled = 0;
+let score = 0;
+let bonesCollected = 0;
+let screenShake = 0;
+
+// 伪3D 透视参数
+const HORIZON_RATIO = 0.36; // 地平线高度占屏幕比例
+const MAX_Z = 120;          // 最远视野深度
+const PLAYER_Z = 10;        // 小狗所在的深度位置
+const CAMERA_HEIGHT = 6.5;  // 摄像机高度
+const FOV = 320;            // 视场焦距 (动态随屏幕宽度调整)
+const LANE_WIDTH = 3.2;     // 每条跑道在3D世界中的宽度
+
+/**
+ * 将 3D 世界坐标 (x, y, z) 投影到 2D 屏幕坐标 (screenX, screenY, scale)
+ * x: 横向位置 (-LANE_WIDTH 左道, 0 中道, +LANE_WIDTH 右道)
+ * y: 离地高度 (0 为地面)
+ * z: 距离摄像机深度 (越大越远，地平线处约为 MAX_Z)
+ */
+function project3D(x, y, z) {
+    const safeZ = Math.max(0.5, z);
+    const dynamicFov = Math.min(width, height) * 0.68;
+    const scale = dynamicFov / safeZ;
+    const horizonY = height * HORIZON_RATIO;
+    const screenX = width * 0.5 + x * scale;
+    const screenY = horizonY + (CAMERA_HEIGHT - y) * scale;
+    return { x: screenX, y: screenY, scale };
+}
+
+/**
+ * ============================================================================
+ * 3. 游戏实体对象 (小狗主角、障碍物、骨头/飞盘道具、粒子特效、背景景物)
+ * ============================================================================
+ */
+const player = {
+    lane: 0,            // 目标跑道: -1 (左), 0 (中), 1 (右)
+    visualX: 0,         // 当前平滑插值的3D X坐标
+    y: 0,               // 跳跃高度
+    vy: 0,              // 垂直速度
+    isJumping: false,
+    isSliding: false,
+    slideTimer: 0,
+    runCycle: 0,        // 奔跑动画相位
+    invincibleTimer: 0, // 超级飞盘无敌剩余时间(秒)
+    maxInvincible: 7.0, // 无敌总时长
+
+    reset() {
+        this.lane = 0;
+        this.visualX = 0;
+        this.y = 0;
+        this.vy = 0;
+        this.isJumping = false;
+        this.isSliding = false;
+        this.slideTimer = 0;
+        this.runCycle = 0;
+        this.invincibleTimer = 0;
+    },
+
+    moveLeft() {
+        if (this.lane > -1) {
+            this.lane--;
+            sound.playSwitch();
+        }
+    },
+
+    moveRight() {
+        if (this.lane < 1) {
+            this.lane++;
+            sound.playSwitch();
+        }
+    },
+
+    jump() {
+        if (!this.isJumping) {
+            this.isJumping = true;
+            this.isSliding = false;
+            this.slideTimer = 0;
+            this.vy = 21; // 起跳初速度
+            sound.playJump();
+            spawnDustParticles(this.visualX, 0, PLAYER_Z, 8, '#ffffff');
+        }
+    },
+
+    slide() {
+        if (this.isJumping) {
+            // 空中快速下砸并衔接滑行
+            this.vy = -38;
+        }
+        this.isSliding = true;
+        this.slideTimer = 0.72; // 滑行持续0.72秒
+        sound.playSlide();
+    },
+
+    update(dt) {
+        // 横向丝滑切换跑道
+        const targetX = this.lane * LANE_WIDTH;
+        this.visualX += (targetX - this.visualX) * Math.min(1, dt * 16);
+
+        // 跳跃物理更新
+        if (this.isJumping || this.y > 0) {
+            this.y += this.vy * dt;
+            this.vy -= 56 * dt; // 重力加速度
+            if (this.y <= 0) {
+                this.y = 0;
+                this.vy = 0;
+                this.isJumping = false;
+                spawnDustParticles(this.visualX, 0, PLAYER_Z, 6, '#e2e8f0');
+            }
+        }
+
+        // 滑行计时
+        if (this.isSliding) {
+            this.slideTimer -= dt;
+            if (this.slideTimer <= 0) {
+                this.isSliding = false;
+            }
+        }
+
+        // 无敌道具计时
+        if (this.invincibleTimer > 0) {
+            this.invincibleTimer -= dt;
+            powerupIndicator.classList.remove('hidden');
+            const pct = Math.max(0, (this.invincibleTimer / this.maxInvincible) * 100);
+            powerupBar.style.width = pct + '%';
+
+            // 无敌期间持续散发彩虹星光粒子
+            if (Math.random() < 0.45) {
+                const colors = ['#f472b6', '#c084fc', '#fbbf24', '#38bdf8'];
+                const c = colors[Math.floor(Math.random() * colors.length)];
+                spawnDustParticles(
+                    this.visualX + (Math.random() - 0.5) * 1.4,
+                    this.y + 0.8 + Math.random(),
+                    PLAYER_Z + 0.5,
+                    1,
+                    c
+                );
+            }
+
+            if (this.invincibleTimer <= 0) {
+                this.invincibleTimer = 0;
+                powerupIndicator.classList.add('hidden');
+            }
+        }
+
+        // 奔跑循环节奏
+        this.runCycle += dt * (currentSpeed * 1.15);
+    }
+};
+
+// 游戏对象列表
+let obstacles = [];     // { lane, z, type: 'hydrant' | 'barrier' | 'bush', passed: false }
+let collectibles = [];  // { lane, z, y, type: 'bone' | 'frisbee', phase: number }
+let particles = [];     // { x, y, z, vx, vy, vz, color, size, life, maxLife }
+let scenery = [];       // 路边树木花朵 { side: -1|1, xOffset, z, type: 'tree'|'flower' }
+let clouds = [];        // 天空云朵 { x, y, speed, scale }
+
+let spawnTimer = 0;
+
+/**
+ * 初始化背景云朵与路边装饰树
+ */
+function initEnvironment() {
+    clouds = [];
+    for (let i = 0; i < 6; i++) {
+        clouds.push({
+            x: Math.random() * width,
+            y: height * (0.06 + Math.random() * 0.2),
+            speed: 12 + Math.random() * 18,
+            scale: 0.6 + Math.random() * 0.7
+        });
+    }
+
+    scenery = [];
+    for (let z = 12; z < MAX_Z; z += 14) {
+        scenery.push({ side: -1, xOffset: 6.8 + Math.random() * 4, z, type: Math.random() > 0.3 ? 'tree' : 'flower' });
+        scenery.push({ side: 1, xOffset: 6.8 + Math.random() * 4, z: z + 7, type: Math.random() > 0.3 ? 'tree' : 'flower' });
+    }
+}
+
+/**
+ * 生成粒子效果
+ */
+function spawnDustParticles(x, y, z, count, color) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x,
+            y,
+            z,
+            vx: (Math.random() - 0.5) * 5,
+            vy: 2 + Math.random() * 5,
+            vz: (Math.random() - 0.5) * 3,
+            color,
+            size: 0.22 + Math.random() * 0.2,
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.7
+        });
+    }
+}
+
+/**
+ * 生成一波障碍物与收集品组合 (确保永远有可通行的路径)
+ */
+function spawnWave() {
+    const zPos = MAX_Z;
+    const lanes = [-1, 0, 1];
+    // 随机打乱三条跑道顺序
+    for (let i = lanes.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
+    }
+
+    const obstacleTypes = ['hydrant', 'barrier', 'bush'];
+    // 随速度增加，偶尔出现双道障碍，但至少留一条安全跑道
+    const numObstacles = (distanceTraveled > 250 && Math.random() < 0.45) ? 2 : 1;
+
+    for (let i = 0; i < numObstacles; i++) {
+        const type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
+        obstacles.push({
+            lane: lanes[i],
+            z: zPos,
+            type,
+            smashed: false,
+            smashVy: 0,
+            smashVx: 0
+        });
+
+        // 如果是路障，可以在路障上方放一排弧形骨头引导玩家跳跃！
+        if (type === 'barrier' && Math.random() < 0.5) {
+            collectibles.push({ lane: lanes[i], z: zPos - 3, y: 2.2, type: 'bone', phase: 0 });
+            collectibles.push({ lane: lanes[i], z: zPos, y: 2.8, type: 'bone', phase: 1 });
+            collectibles.push({ lane: lanes[i], z: zPos + 3, y: 2.2, type: 'bone', phase: 2 });
+        }
+    }
+
+    // 在安全跑道上生成一串骨头或超级飞盘道具
+    const safeLane = lanes[numObstacles];
+    if (Math.random() < 0.14 && player.invincibleTimer <= 1.0) {
+        // 生成稀有超级飞盘道具
+        collectibles.push({
+            lane: safeLane,
+            z: zPos,
+            y: 1.1,
+            type: 'frisbee',
+            phase: 0
+        });
+    } else {
+        // 生成 3~5 根连续金色骨头
+        const boneCount = 3 + Math.floor(Math.random() * 3);
+        for (let b = 0; b < boneCount; b++) {
+            collectibles.push({
+                lane: safeLane,
+                z: zPos + b * 3.8,
+                y: 0.9,
+                type: 'bone',
+                phase: b * 0.6
+            });
+        }
+    }
+}
+
+/**
+ * ============================================================================
+ * 4. 可爱美术绘制函数 (纯 Canvas 矢量绘制，无需外部贴图)
+ * ============================================================================
+ */
+
+// 绘制天空、云朵、远山与草地跑道
+function drawWorld() {
+    const horizonY = height * HORIZON_RATIO;
+
+    // 1. 天空渐变
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    skyGrad.addColorStop(0, '#38bdf8');
+    skyGrad.addColorStop(1, '#bae6fd');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, horizonY + 2);
+
+    // 2. 太阳与柔和光晕
+    const sunX = width * 0.82;
+    const sunY = horizonY * 0.32;
+    ctx.save();
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.35)';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. 飘动白云
+    clouds.forEach(c => {
+        drawCloud(c.x, c.y, c.scale);
+    });
+
+    // 4. 远景小山丘
+    ctx.fillStyle = '#86efac';
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    ctx.quadraticCurveTo(width * 0.22, horizonY - 45, width * 0.48, horizonY);
+    ctx.quadraticCurveTo(width * 0.75, horizonY - 55, width, horizonY);
+    ctx.closePath();
+    ctx.fill();
+
+    // 5. 地面绿色草地背景
+    const grassGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+    grassGrad.addColorStop(0, '#4ade80');
+    grassGrad.addColorStop(1, '#16a34a');
+    ctx.fillStyle = grassGrad;
+    ctx.fillRect(0, horizonY, width, height - horizonY);
+
+    // 6. 透视三道跑道 (木质栈道/公园泥土小径风格)
+    const roadHalfWidth = LANE_WIDTH * 1.55;
+    const pFarLeft = project3D(-roadHalfWidth, 0, MAX_Z);
+    const pFarRight = project3D(roadHalfWidth, 0, MAX_Z);
+    const pNearLeft = project3D(-roadHalfWidth, 0, 2);
+    const pNearRight = project3D(roadHalfWidth, 0, 2);
+
+    // 跑道底色
+    const roadGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+    roadGrad.addColorStop(0, '#fcd34d');
+    roadGrad.addColorStop(0.4, '#f59e0b');
+    roadGrad.addColorStop(1, '#d97706');
+    ctx.fillStyle = roadGrad;
+    ctx.beginPath();
+    ctx.moveTo(pFarLeft.x, pFarLeft.y);
+    ctx.lineTo(pFarRight.x, pFarRight.y);
+    ctx.lineTo(pNearRight.x, pNearRight.y);
+    ctx.lineTo(pNearLeft.x, pNearLeft.y);
+    ctx.closePath();
+    ctx.fill();
+
+    // 跑道两侧白石路缘边框
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(pFarLeft.x, pFarLeft.y);
+    ctx.lineTo(pNearLeft.x, pNearLeft.y);
+    ctx.moveTo(pFarRight.x, pFarRight.y);
+    ctx.lineTo(pNearRight.x, pNearRight.y);
+    ctx.stroke();
+
+    // 7. 动态向后滚动的路面横纹 (增强速度感)
+    const stripeSpacing = 8;
+    const offset = distanceTraveled % stripeSpacing;
+    for (let z = MAX_Z - offset; z > 2; z -= stripeSpacing) {
+        const left = project3D(-roadHalfWidth * 0.96, 0, z);
+        const right = project3D(roadHalfWidth * 0.96, 0, z);
+        ctx.strokeStyle = 'rgba(180, 83, 9, 0.22)';
+        ctx.lineWidth = Math.max(1, left.scale * 0.14);
+        ctx.beginPath();
+        ctx.moveTo(left.x, left.y);
+        ctx.lineTo(right.x, right.y);
+        ctx.stroke();
+    }
+
+    // 8. 三条跑道的白色虚线分隔线
+    [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5].forEach(dividerX => {
+        const topPt = project3D(dividerX, 0, MAX_Z);
+        const botPt = project3D(dividerX, 0, 2);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([16, 18]);
+        ctx.lineDashOffset = (distanceTraveled * 14) % 34;
+        ctx.beginPath();
+        ctx.moveTo(topPt.x, topPt.y);
+        ctx.lineTo(botPt.x, botPt.y);
+        ctx.stroke();
+        ctx.restore();
+    });
+}
+
+function drawCloud(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.arc(22, -6, 26, 0, Math.PI * 2);
+    ctx.arc(46, 0, 20, 0, Math.PI * 2);
+    ctx.arc(22, 10, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+
+// 绘制路边树木与小花
+function drawSceneryItem(item) {
+    const p = project3D(item.side * item.xOffset, 0, item.z);
+    if (p.scale <= 0) return;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    const s = p.scale;
+
+    if (item.type === 'tree') {
+        // 树影
+        ctx.fillStyle = 'rgba(0,0,0,0.12)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, s * 1.1, s * 0.35, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 树干
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(-s * 0.25, -s * 2.2, s * 0.5, s * 2.2);
+
+        // 蓬松树冠
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(0, -s * 2.8, s * 1.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(-s * 0.35, -s * 3.1, s * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+    } else {
+        // 路边野花丛
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.arc(0, -s * 0.3, s * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(-s * 0.2, -s * 0.45, s * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(s * 0.25, -s * 0.4, s * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+// 绘制障碍物 (消防栓、跨栏路障、灌木丛)
+function drawObstacle(obs) {
+    const x = obs.lane * LANE_WIDTH + (obs.smashed ? obs.smashVx : 0);
+    const y = obs.smashed ? obs.smashVy : 0;
+    const p = project3D(x, y, obs.z);
+    if (p.scale <= 0) return;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    if (obs.smashed) {
+        ctx.rotate(obs.smashVy * 0.2);
+    }
+    const s = p.scale;
+
+    // 地面阴影
+    if (!obs.smashed) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, s * 1.05, s * 0.32, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    if (obs.type === 'hydrant') {
+        // 红色可爱消防栓 (必须跳过或变道)
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.roundRect(-s * 0.55, -s * 1.55, s * 1.1, s * 1.55, s * 0.2);
+        ctx.fill();
+
+        // 顶部圆帽
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(0, -s * 1.55, s * 0.55, Math.PI, 0);
+        ctx.fill();
+
+        // 金属螺帽与出水口
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-s * 0.72, -s * 1.15, s * 1.44, s * 0.28);
+        ctx.beginPath();
+        ctx.arc(0, -s * 1.0, s * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, -s * 2.1, s * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+
+    } else if (obs.type === 'barrier') {
+        // 高架路障栏杆 (可跳跃跨过，也可从下方滑行钻过！)
+        // 左右立柱
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(-s * 1.15, -s * 2.2, s * 0.22, s * 2.2);
+        ctx.fillRect(s * 0.93, -s * 2.2, s * 0.22, s * 2.2);
+
+        // 悬挂的黄黑警示横梁 (底部离地留有滑行通道)
+        const barTop = -s * 2.05;
+        const barHeight = s * 0.85;
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.roundRect(-s * 1.25, barTop, s * 2.5, barHeight, s * 0.12);
+        ctx.fill();
+
+        // 黑色斜条纹
+        ctx.fillStyle = '#1e293b';
+        for (let i = -1; i <= 1; i++) {
+            ctx.fillRect(i * s * 0.75 - s * 0.15, barTop, s * 0.3, barHeight);
+        }
+
+        // 提示向下滑行小箭头图标
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.2, -s * 0.75);
+        ctx.lineTo(s * 0.2, -s * 0.75);
+        ctx.lineTo(0, -s * 0.45);
+        ctx.closePath();
+        ctx.fill();
+
+    } else if (obs.type === 'bush') {
+        // 茂密小灌木丛 (必须跳过或变道)
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.arc(-s * 0.45, -s * 0.65, s * 0.65, 0, Math.PI * 2);
+        ctx.arc(s * 0.45, -s * 0.65, s * 0.65, 0, Math.PI * 2);
+        ctx.arc(0, -s * 0.95, s * 0.75, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 高光绿叶与小红果
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(-s * 0.2, -s * 1.05, s * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.arc(-s * 0.4, -s * 0.6, s * 0.12, 0, Math.PI * 2);
+        ctx.arc(s * 0.35, -s * 0.8, s * 0.12, 0, Math.PI * 2);
+        ctx.arc(s * 0.1, -s * 0.45, s * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+// 绘制收集品 (金色骨头 & 超级飞盘)
+function drawCollectible(item) {
+    const bobY = item.y + Math.sin(item.phase) * 0.22;
+    const p = project3D(item.lane * LANE_WIDTH, bobY, item.z);
+    if (p.scale <= 0) return;
+
+    // 地面光影
+    const shadowP = project3D(item.lane * LANE_WIDTH, 0, item.z);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+    ctx.beginPath();
+    ctx.ellipse(shadowP.x, shadowP.y, shadowP.scale * 0.55, shadowP.scale * 0.18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    const s = p.scale;
+
+    if (item.type === 'bone') {
+        // 旋转闪烁的金色骨头
+        ctx.rotate(Math.sin(item.phase * 0.8) * 0.35);
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = Math.max(1.5, s * 0.08);
+
+        // 骨头中间横杆
+        ctx.beginPath();
+        ctx.roundRect(-s * 0.48, -s * 0.16, s * 0.96, s * 0.32, s * 0.1);
+        ctx.fill();
+        ctx.stroke();
+
+        // 骨头两端圆球
+        const ends = [
+            [-s * 0.48, -s * 0.18], [-s * 0.48, s * 0.18],
+            [s * 0.48, -s * 0.18], [s * 0.48, s * 0.18]
+        ];
+        ends.forEach(([ex, ey]) => {
+            ctx.beginPath();
+            ctx.arc(ex, ey, s * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        });
+    } else {
+        // 超级飞盘道具 (彩虹光环 + 紫粉色飞盘)
+        ctx.rotate(item.phase * 0.6);
+        ctx.fillStyle = 'rgba(192, 132, 252, 0.35)';
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#a855f7';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(2, s * 0.1);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, s * 0.68, s * 0.36, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, s * 0.32, s * 0.16, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+/**
+ * 绘制超萌柯基小狗主角 (背面追尾透视视角，带有耳朵摆动、尾巴摇晃、跳跃和滑行姿态)
+ */
+function drawPuppy() {
+    // 地面影子始终贴在地面 y=0，随跳跃高度缩放
+    const shadowP = project3D(player.visualX, 0, PLAYER_Z);
+    const shadowScale = Math.max(0.4, 1 - player.y * 0.12);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(
+        shadowP.x,
+        shadowP.y,
+        shadowP.scale * 0.85 * shadowScale,
+        shadowP.scale * 0.32 * shadowScale,
+        0, 0, Math.PI * 2
+    );
+    ctx.fill();
+
+    // 小狗本体投影
+    const p = project3D(player.visualX, player.y, PLAYER_Z);
+    const s = p.scale;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // 超级飞盘无敌护盾光环
+    if (player.invincibleTimer > 0) {
+        const pulse = 1 + Math.sin(Date.now() * 0.015) * 0.08;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.18)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, -s * 0.85, s * 1.25 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // 奔跑上下起伏与左右摇摆
+    const runBounce = player.isJumping ? 0 : Math.abs(Math.sin(player.runCycle)) * s * 0.14;
+    const tiltAngle = (player.lane * LANE_WIDTH - player.visualX) * 0.08;
+    ctx.rotate(tiltAngle);
+
+    // 滑行状态压扁变形
+    if (player.isSliding) {
+        ctx.scale(1.22, 0.56);
+    }
+
+    ctx.translate(0, -runBounce);
+
+    // 1. 奔跑的小短腿 (左右交替摆动)
+    const leftLegOffset = player.isJumping ? -s * 0.15 : Math.sin(player.runCycle) * s * 0.22;
+    const rightLegOffset = player.isJumping ? -s * 0.15 : -Math.sin(player.runCycle) * s * 0.22;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(-s * 0.48, -s * 0.38 + leftLegOffset, s * 0.28, s * 0.38, s * 0.12);
+    ctx.roundRect(s * 0.20, -s * 0.38 + rightLegOffset, s * 0.28, s * 0.38, s * 0.12);
+    ctx.fill();
+
+    // 2. 柯基圆滚滚的橘黄色身体
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.72, s * 0.62, s * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 可爱白色爱心屁股毛发
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-s * 0.2, -s * 0.58, s * 0.28, 0, Math.PI * 2);
+    ctx.arc(s * 0.2, -s * 0.58, s * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. 摇摆的小尾巴
+    const tailWag = Math.sin(player.runCycle * 1.6) * 0.45;
+    ctx.save();
+    ctx.translate(0, -s * 0.78);
+    ctx.rotate(tailWag);
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.24, s * 0.15, s * 0.26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 4. 红色小项圈
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = s * 0.13;
+    ctx.beginPath();
+    ctx.arc(0, -s * 1.12, s * 0.44, 0.2 * Math.PI, 0.8 * Math.PI);
+    ctx.stroke();
+
+    // 5. 小狗圆脑袋
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(0, -s * 1.38, s * 0.52, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 头顶白色毛发条纹
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 1.48, s * 0.14, s * 0.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 6. 两只随奔跑上下扑棱的大耳朵
+    const earFlap = player.isJumping ? -0.25 : Math.sin(player.runCycle * 1.2) * 0.18;
+
+    // 左耳
+    ctx.save();
+    ctx.translate(-s * 0.36, -s * 1.72);
+    ctx.rotate(-0.28 + earFlap);
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.26, s * 0.18, s * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbcfe8';
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.24, s * 0.09, s * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 右耳
+    ctx.save();
+    ctx.translate(s * 0.36, -s * 1.72);
+    ctx.rotate(0.28 - earFlap);
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.26, s * 0.18, s * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbcfe8';
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.24, s * 0.09, s * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+}
+
+// 绘制3D空间粒子特效
+function drawParticles() {
+    particles.forEach(pt => {
+        const p = project3D(pt.x, pt.y, pt.z);
+        if (p.scale <= 0) return;
+        const alpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.scale * pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+}
+
+/**
+ * ============================================================================
+ * 5. 游戏主循环、碰撞检测与状态更新
+ * ============================================================================
+ */
+function resetGame() {
+    player.reset();
+    obstacles = [];
+    collectibles = [];
+    particles = [];
+    baseSpeed = 16;
+    currentSpeed = 16;
+    distanceTraveled = 0;
+    score = 0;
+    bonesCollected = 0;
+    spawnTimer = 0.6;
+    screenShake = 0;
+
+    scoreDisplay.textContent = '0';
+    powerupIndicator.classList.add('hidden');
+    newRecordBadge.classList.add('hidden');
+    initEnvironment();
+}
+
+function startGame() {
+    sound.init();
+    resetGame();
+    gameState = 'PLAYING';
+    startScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+}
+
+function triggerGameOver() {
+    gameState = 'GAMEOVER';
+    sound.playCrash();
+    screenShake = 14;
+
+    const finalScoreInt = Math.floor(score);
+    finalScoreEl.textContent = finalScoreInt;
+    finalBonesEl.textContent = bonesCollected;
+
+    if (finalScoreInt > highScore) {
+        highScore = finalScoreInt;
+        localStorage.setItem(HIGH_SCORE_KEY, highScore);
+        highScoreDisplay.textContent = highScore;
+        newRecordBadge.classList.remove('hidden');
+    }
+    finalBestScoreEl.textContent = highScore;
+
+    setTimeout(() => {
+        gameOverScreen.classList.remove('hidden');
+    }, 320);
+}
+
+function update(dt) {
+    // 屏幕震动衰减
+    if (screenShake > 0) {
+        screenShake = Math.max(0, screenShake - dt * 45);
+    }
+
+    // 云朵缓慢移动
+    clouds.forEach(c => {
+        c.x += c.speed * dt;
+        if (c.x > width + 80) c.x = -80;
+    });
+
+    if (gameState !== 'PLAYING') {
+        // 开始界面待机时小狗原地踏步卖萌
+        if (gameState === 'START') {
+            player.runCycle += dt * 10;
+        }
+        return;
+    }
+
+    // 1. 随距离平滑递增速度 (上限 34)
+    currentSpeed = Math.min(34, baseSpeed + distanceTraveled * 0.012);
+    const speedMultiplier = player.invincibleTimer > 0 ? 1.25 : 1.0;
+    const effectiveSpeed = currentSpeed * speedMultiplier;
+
+    distanceTraveled += effectiveSpeed * dt;
+    // 距离得分 (双倍道具期间翻倍)
+    score += effectiveSpeed * dt * (player.invincibleTimer > 0 ? 2 : 1);
+    scoreDisplay.textContent = Math.floor(score);
+
+    // 2. 更新小狗状态
+    player.update(dt);
+
+    // 3. 更新路边树木循环
+    scenery.forEach(item => {
+        item.z -= effectiveSpeed * dt;
+        if (item.z < 2) {
+            item.z += MAX_Z;
+            item.xOffset = 6.8 + Math.random() * 4.5;
+        }
+    });
+
+    // 4. 生成新障碍物与骨头波次
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+        spawnWave();
+        // 速度越快，生成间隔相应缩短以保持节奏感
+        spawnTimer = Math.max(0.78, 19.5 / effectiveSpeed);
+    }
+
+    // 5. 更新障碍物与碰撞判定
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.z -= effectiveSpeed * dt;
+
+        if (obs.smashed) {
+            obs.smashVy += 26 * dt;
+            obs.smashVx += (obs.lane >= 0 ? 12 : -12) * dt;
+        }
+
+        // 碰撞检测窗口 (在 PLAYER_Z 附近)
+        if (!obs.smashed && Math.abs(obs.z - PLAYER_Z) < 1.15) {
+            const obsX = obs.lane * LANE_WIDTH;
+            const lateralDist = Math.abs(player.visualX - obsX);
+
+            if (lateralDist < 1.15) {
+                // 判断高度是否避开障碍
+                let hit = true;
+                if (obs.type === 'hydrant' || obs.type === 'bush') {
+                    // 跳跃高度 > 1.25 即可安全跳过
+                    if (player.y > 1.25) hit = false;
+                } else if (obs.type === 'barrier') {
+                    // 跳跃高度 > 1.45 跨过，或者正在滑行钻过！
+                    if (player.y > 1.45 || player.isSliding) hit = false;
+                }
+
+                if (hit) {
+                    if (player.invincibleTimer > 0) {
+                        // 无敌状态下直接撞飞障碍物并额外加分！
+                        obs.smashed = true;
+                        sound.playSmash();
+                        screenShake = 8;
+                        score += 30;
+                        spawnDustParticles(obsX, 1.0, obs.z, 12, '#facc15');
+                    } else {
+                        triggerGameOver();
+                        return;
+                    }
+                }
+            }
+        }
+
+        if (obs.z < 1) {
+            obstacles.splice(i, 1);
+        }
+    }
+
+    // 6. 更新骨头与飞盘道具收集
+    for (let i = collectibles.length - 1; i >= 0; i--) {
+        const item = collectibles[i];
+        item.z -= effectiveSpeed * dt;
+        item.phase += dt * 6;
+
+        // 超级飞盘激活期间自带磁铁吸骨头效果！
+        if (player.invincibleTimer > 0 && item.type === 'bone' && item.z < 28 && item.z > PLAYER_Z - 2) {
+            const targetLaneX = player.visualX;
+            const curX = item.lane * LANE_WIDTH;
+            const nextX = curX + (targetLaneX - curX) * Math.min(1, dt * 12);
+            item.lane = nextX / LANE_WIDTH;
+            item.y += (player.y + 0.8 - item.y) * Math.min(1, dt * 12);
+        }
+
+        // 拾取判定
+        if (Math.abs(item.z - PLAYER_Z) < 1.4) {
+            const itemX = item.lane * LANE_WIDTH;
+            const lateralDist = Math.abs(player.visualX - itemX);
+            const verticalDist = Math.abs((player.y + 0.8) - item.y);
+
+            if (lateralDist < 1.35 && verticalDist < 1.65) {
+                if (item.type === 'bone') {
+                    bonesCollected++;
+                    const pts = player.invincibleTimer > 0 ? 20 : 10;
+                    score += pts;
+                    sound.playBone();
+                    spawnDustParticles(itemX, item.y, item.z, 7, '#fde047');
+                } else if (item.type === 'frisbee') {
+                    player.invincibleTimer = player.maxInvincible;
+                    score += 50;
+                    sound.playPowerup();
+                    spawnDustParticles(itemX, item.y, item.z, 16, '#e879f9');
+                }
+                scoreDisplay.textContent = Math.floor(score);
+                collectibles.splice(i, 1);
+                continue;
+            }
+        }
+
+        if (item.z < 1) {
+            collectibles.splice(i, 1);
+        }
+    }
+
+    // 7. 更新粒子效果
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.z += pt.vz * dt;
+        pt.vy -= 14 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) {
+            particles.splice(i, 1);
+        }
+    }
+}
+
+function render() {
+    ctx.save();
+
+    // 撞击震动偏移
+    if (screenShake > 0) {
+        const dx = (Math.random() - 0.5) * screenShake;
+        const dy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(dx, dy);
+    }
+
+    // 1. 绘制天空、地面与跑道
+    drawWorld();
+
+    // 2. 画家算法 (Painter's Algorithm): 将所有3D对象按深度 z 从远到近排序后依次绘制，确保正确的遮挡关系
+    const renderQueue = [];
+
+    scenery.forEach(s => renderQueue.push({ z: s.z, draw: () => drawSceneryItem(s) }));
+    obstacles.forEach(o => renderQueue.push({ z: o.z, draw: () => drawObstacle(o) }));
+    collectibles.forEach(c => renderQueue.push({ z: c.z, draw: () => drawCollectible(c) }));
+    renderQueue.push({ z: PLAYER_Z, draw: () => drawPuppy() });
+
+    renderQueue.sort((a, b) => b.z - a.z);
+    renderQueue.forEach(entry => entry.draw());
+
+    // 3. 绘制最上层粒子特效
+    drawParticles();
+
+    ctx.restore();
+}
+
+function gameLoop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000); // 限制最大帧间隔防止切屏异常
+    lastTime = timestamp;
+
+    update(dt);
+    render();
+
+    requestAnimationFrame(gameLoop);
+}
+
+/**
+ * ============================================================================
+ * 6. 输入控制 (键盘方向键/WASD + 触屏/鼠标滑动手势) & 自适应窗口
+ * ============================================================================
+ */
+function handleResize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+window.addEventListener('resize', handleResize);
+
+// 键盘控制
+window.addEventListener('keydown', (e) => {
+    if (gameState !== 'PLAYING') {
+        if ((e.code === 'Space' || e.code === 'Enter') && gameState !== 'PLAYING') {
+            startGame();
+        }
+        return;
+    }
+
+    switch (e.code) {
+        case 'ArrowLeft':
+        case 'KeyA':
+            e.preventDefault();
+            player.moveLeft();
+            break;
+        case 'ArrowRight':
+        case 'KeyD':
+            e.preventDefault();
+            player.moveRight();
+            break;
+        case 'ArrowUp':
+        case 'KeyW':
+        case 'Space':
+            e.preventDefault();
+            player.jump();
+            break;
+        case 'ArrowDown':
+        case 'KeyS':
+            e.preventDefault();
+            player.slide();
+            break;
+    }
+});
+
+// 触屏与鼠标滑动手势识别
+let pointerStartX = 0;
+let pointerStartY = 0;
+let isPointerDown = false;
+
+function onPointerStart(x, y) {
+    pointerStartX = x;
+    pointerStartY = y;
+    isPointerDown = true;
+}
+
+function onPointerEnd(x, y) {
+    if (!isPointerDown || gameState !== 'PLAYING') {
+        isPointerDown = false;
+        return;
+    }
+    isPointerDown = false;
+
+    const dx = x - pointerStartX;
+    const dy = y - pointerStartY;
+    const minSwipe = 28; // 最小有效滑动像素距离
+
+    if (Math.abs(dx) < minSwipe && Math.abs(dy) < minSwipe) return;
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+        // 左右滑动
+        if (dx > 0) player.moveRight();
+        else player.moveLeft();
+    } else {
+        // 上下滑动
+        if (dy < 0) player.jump();
+        else player.slide();
+    }
+}
+
+// 绑定触屏事件
+canvas.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 0) {
+        onPointerStart(e.touches[0].clientX, e.touches[0].clientY);
+    }
+}, { passive: true });
+
+canvas.addEventListener('touchend', (e) => {
+    if (e.changedTouches.length > 0) {
+        onPointerEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+    }
+}, { passive: true });
+
+// 绑定鼠标拖拽手势事件 (方便桌面端直接用鼠标滑动测试)
+canvas.addEventListener('mousedown', (e) => {
+    onPointerStart(e.clientX, e.clientY);
+});
+window.addEventListener('mouseup', (e) => {
+    if (isPointerDown) {
+        onPointerEnd(e.clientX, e.clientY);
+    }
+});
+
+// UI 按钮事件绑定
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', startGame);
+
+muteBtn.addEventListener('click', () => {
+    sound.init();
+    const muted = sound.toggleMute();
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+});
+
+// 启动初始化
+window.onload = function () {
+    handleResize();
+    initEnvironment();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>

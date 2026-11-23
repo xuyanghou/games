@@ -213,4 +213,14 @@ window.FISH_ARCADE_GAMES = [
         tone: 'cyan',
         scoreKey: null
     },
+    {
+        file: 'puppy_run.html',
+        title: '小狗快跑',
+        en: 'Puppy Run',
+        icon: '🐶',
+        desc: '小狗快跑，躲避障碍物，收集道具，升级小狗，挑战高分。',
+        tags: ['跑酷', '休闲', '宠物'],
+        tone: 'amber',
+        scoreKey: null
+    },
 ];
