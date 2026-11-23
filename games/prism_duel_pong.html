@@ -58,6 +58,16 @@
     .kcol div { min-width:52px; height:52px; border-radius:14px; display:grid; place-items:center; font-size:1.1rem;
         background:rgba(255,255,255,0.07); border:1.5px solid var(--stroke); margin-bottom:5px; padding:0 10px; }
     .kcol span { font-size:0.68rem; color:var(--dim); }
+
+    /* 结束弹窗 */
+    .ovbtns { display:flex; gap:12px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+    #over h2 { font-size:2.1rem; }
+    #over.lose h2 { background:linear-gradient(90deg,#ff8a5c,#ff4d8d); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    #over.win  h2 { background:linear-gradient(90deg,var(--p1),var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    #overScore { font-size:3rem; font-weight:900; color:var(--gold); margin:10px 0 4px; font-variant-numeric:tabular-nums;
+        text-shadow:0 0 30px rgba(255,210,77,0.35); }
+    #over .panel { animation:pop .32s cubic-bezier(.2,1.3,.4,1); }
+    @keyframes pop { from { transform:scale(.82); opacity:0; } to { transform:scale(1); opacity:1; } }
 </style>
 </head>
 <body>
@@ -86,6 +96,19 @@
                     <div class="kcol"><div>↑</div><div>↓</div><span>红方 按住移动</span></div>
                 </div>
                 <button class="btn" id="ovBtn">开始对撞</button>
+            </div>
+        </div>
+
+        <!-- 结束/失败弹窗 -->
+        <div class="overlay" id="over" style="display:none">
+            <div class="panel">
+                <h2 id="overTitle">游戏失败</h2>
+                <div class="big" id="overScore">0 : 0</div>
+                <p id="overDesc">再来一局？</p>
+                <div class="ovbtns">
+                    <button class="btn" id="againBtn">↻ 重新开始</button>
+                    <button class="btn ghost" id="quitBtn">返回大厅</button>
+                </div>
             </div>
         </div>
     </div>
@@ -184,7 +207,7 @@
         resetPaddles();
         resetBall(Math.random() < 0.5 ? 1 : -1);
         particles = []; trails = []; flashes = []; ripples = [];
-        shake = 0; flashSide = 0;
+        shake = 0; flashSide = 0; pointTimer = 0; rally = 0;
     }
 
     /* ================= 更新 ================= */
@@ -202,6 +225,22 @@
     }
 
     function update(dt) {
+        /* 特效与震屏在任何状态下都要继续更新，否则结束后画面会一直抖 */
+        updateEffects(dt);
+
+        /* 得分停顿：point 状态要能推进倒计时 */
+        if (state === 'point') {
+            pointTimer -= dt;
+            if (pointTimer <= 0) {
+                /* 有人拿到 7 分 → 结束对局 */
+                if (score1 >= WIN_SCORE) { endGame(1); return; }
+                if (score2 >= WIN_SCORE) { endGame(2); return; }
+                state = 'play';
+                resetBall(ball.vx > 0 ? 1 : -1);
+            }
+            return;
+        }
+
         if (state !== 'play' || paused) return;
 
         /* 玩家控制：按住方向键持续移动，速度上限保证操控跟手 */
@@ -238,8 +277,10 @@
         }
         /* ball.speed 必须始终反映真实速度，否则下次开火会用到过期数值 */
         ball.speed = Math.hypot(ball.vx, ball.vy);
+    }
 
-        /* 特效 */
+    /* 特效更新：与游戏状态无关，始终执行 */
+    function updateEffects(dt) {
         for (let i = particles.length - 1; i >= 0; i--) {
             const q = particles[i];
             q.life -= dt;
@@ -257,15 +298,7 @@
             if (ripples[i].life <= 0) ripples.splice(i, 1);
         }
         shake = Math.max(0, shake - dt * 3.4);
-
-        /* 得分后的停顿 */
-        if (state === 'point') {
-            pointTimer -= dt;
-            if (pointTimer <= 0) {
-                state = 'play';
-                resetBall(ball.vx > 0 ? 1 : -1);
-            }
-        }
+        flashSide = 0;
     }
 
     function wallHit() {
@@ -316,25 +349,46 @@
         tone(150, 0.22, 0.08, 'sawtooth');
         spawnBurst(ball.x, clamp(ball.y, 0, H), who === 1 ? COL.p1 : COL.p2, 22, 320);
         updateHUD();
-        if (score1 >= WIN_SCORE || score2 >= WIN_SCORE) {
-            endGame(who);
-        }
     }
 
+    /* 结束对局：弹出结果面板（胜/负），带重新开始按钮 */
     function endGame(who) {
-        state = 'win';
-        const ov = document.getElementById('ov');
-        document.getElementById('ovTitle').textContent = (who === 1 ? '蓝方' : '红方') + '获胜！';
-        document.getElementById('ovDesc').innerHTML = '比分 ' + score1 + ' : ' + score2 +
-            '<br>本局最长回合 <b>' + rally + ' 次</b>';
-        const big = document.getElementById('ovBig');
-        big.style.display = '';
-        big.textContent = score1 + ' : ' + score2;
-        document.getElementById('ovKeys').style.display = 'none';
-        document.getElementById('ovBtn').textContent = '再战一局';
-        ov.classList.remove('hide');
-        const win = who === 1 ? [523, 659, 784] : [784, 659, 523];
+        state = 'over';
+        /* 立即停掉震屏，避免弹窗出现后画面还在抖 */
+        shake = 0;
+        paused = false;
+        document.getElementById('pauseBtn').textContent = '⏸ 暂停';
+
+        const over = document.getElementById('over');
+        const isWin = (who === 1);
+        over.classList.remove('win', 'lose');
+        over.classList.add(isWin ? 'win' : 'lose');
+        document.getElementById('overTitle').textContent = isWin ? '🎉 蓝方获胜！' : '😵 红方获胜！';
+        document.getElementById('overScore').textContent = score1 + ' : ' + score2;
+        /* 明确标出谁输了 */
+        const loser = isWin ? '红方' : '蓝方';
+        document.getElementById('overDesc').innerHTML =
+            '<span style="color:var(--p2)">' + loser + '</span> 游戏失败，' +
+            (isWin ? '<span style="color:var(--p1)">蓝方</span>' : '<span style="color:var(--p2)">红方</span>') + '拿下这一局<br>' +
+            '本局最长回合 <b>' + rally + ' 次</b>　历史最长 <b>' + bestRally + ' 次</b>';
+        over.style.display = '';
+
+        const win = isWin ? [523, 659, 784] : [784, 659, 523];
         win.forEach((f, i) => setTimeout(() => tone(f, 0.2, 0.07, 'triangle'), i * 130));
+    }
+
+    /* 重新开始一局 */
+    function restart(keepScore) {
+        resetAll(keepScore);
+        state = 'play';
+        /* 必须解除暂停，否则暂停状态下重开会导致画面卡住不动 */
+        paused = false;
+        document.getElementById('pauseBtn').textContent = '⏸ 暂停';
+        document.getElementById('over').style.display = 'none';
+        document.getElementById('ov').classList.add('hide');
+        /* 结束弹窗可能残留的按键要清掉，避免光盾乱跑 */
+        for (const k in keys) keys[k] = false;
+        updateHUD();
     }
 
     function spawnBurst(x, y, color, n, spd) {
@@ -529,28 +583,51 @@
         updateHUD();
 
         document.getElementById('ovBtn').addEventListener('click', () => {
-            resetAll(true);
-            state = 'play';
-            document.getElementById('ov').classList.add('hide');
-            document.getElementById('ovKeys').style.display = '';
+            restart(false);
             tone(440, 0.1, 0.05, 'triangle');
+        });
+
+        /* 结束弹窗：重新开始 / 返回大厅 */
+        document.getElementById('againBtn').addEventListener('click', () => {
+            restart(false);
+            tone(440, 0.1, 0.05, 'triangle');
+        });
+
+        document.getElementById('quitBtn').addEventListener('click', () => {
+            /* 在游戏大厅里：通知父窗口关闭游戏舞台 */
+            try {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'game-close' }, '*');
+                    return;
+                }
+            } catch (e) { /* ignore */ }
+            /* 独立打开时：直接回大厅首页 */
+            window.location.href = '../index.html';
         });
 
         document.getElementById('pauseBtn').addEventListener('click', togglePause);
 
         document.getElementById('resetBtn').addEventListener('click', () => {
             score1 = 0; score2 = 0; rally = 0;
-            resetAll(true);
-            state = 'play';
-            document.getElementById('ov').classList.add('hide');
-            document.getElementById('ovKeys').style.display = '';
-            updateHUD();
+            restart(false);
         });
 
         document.getElementById('modeBtn').addEventListener('click', (e) => {
             mode = mode === 'arcade' ? 'classic' : 'arcade';
             e.target.textContent = '模式：' + (mode === 'arcade' ? '街机' : '经典');
             toast(mode === 'arcade' ? '街机模式：角度刁钻，越打越快' : '经典模式：反弹角度较温和');
+        });
+
+        /* 快捷键：R 重新开始，空格开始/继续 */
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'r' && (state === 'over' || state === 'win')) {
+                restart(false);
+                e.preventDefault();
+            } else if (k === ' ' && (state === 'menu' || state === 'over')) {
+                restart(false);
+                e.preventDefault();
+            }
         });
 
         cv.addEventListener('pointerdown', onPointer, { passive: false });
@@ -576,7 +653,8 @@
         if (!last) last = ts;
         const dt = Math.min((ts - last) / 1000, 0.04);
         last = ts;
-        if (state === 'play' || state === 'point') update(dt);
+        /* 无论什么状态都要跑 update：里面包含特效与震屏的衰减 */
+        update(dt);
         render();
         requestAnimationFrame(loop);
     }
@@ -592,8 +670,9 @@
         get score2() { return score2; }, set score2(v) { score2 = v; },
         get rally() { return rally; }, get mode() { return mode; },
         get paused() { return paused; }, set paused(v) { paused = v; },
+        get shake() { return shake; },
         setMode(m) { mode = m; },
-        update, render, resetAll,
+        update, render, resetAll, restart, endGame,
         start() { resetAll(false); state = 'play'; }
     };
 })();

@@ -428,6 +428,11 @@ createApp({
         this.buildGames();
         this.timer = setInterval(() => this.tick(), 1000);
         window.addEventListener('keydown', (e) => this.onKey(e));
+        /* 游戏内弹窗（如「返回大厅」）通过 postMessage 请求关闭 */
+        window.addEventListener('message', (e) => {
+            const d = e.data;
+            if (d && d.type === 'game-close') this.goHome();
+        });
     },
     beforeUnmount() {
         clearInterval(this.timer);
