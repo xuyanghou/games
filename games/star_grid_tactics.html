@@ -10,12 +10,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
     <!-- Tone.js for procedural sci-fi sound effects -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- PeerJS for Zero-Backend WebRTC P2P Multiplayer (Compatible with GitHub Pages) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <style>
         :root {
             --p1-color: #38bdf8;
             --p1-glow: rgba(56, 189, 248, 0.55);
-            --p2-color: #fb7185;
-            --p2-glow: rgba(251, 113, 133, 0.55);
+            --p2-color: #f43f5e;
+            --p2-glow: rgba(244, 63, 94, 0.55);
             --bg-deep: #090e1a;
             --bg-panel: #111827;
         }
@@ -251,6 +253,18 @@
             animation: bubblePop 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
+        /* Subtle Board Screen Shake on Big Chain Reactions */
+        @keyframes boardShake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-3px, 2px); }
+            40% { transform: translate(3px, -2px); }
+            60% { transform: translate(-2px, -2px); }
+            80% { transform: translate(2px, 2px); }
+        }
+        .board-shake {
+            animation: boardShake 0.28s ease-in-out;
+        }
+
         /* Custom Scrollbar */
         ::-webkit-scrollbar {
             width: 6px;
@@ -287,9 +301,9 @@
 
         <div class="flex items-center gap-2">
             <!-- Connection Status Pill -->
-            <div id="netStatusBadge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-xs text-slate-400">
-                <span id="netStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                <span id="netStatusText">连接星网中...</span>
+            <div id="netStatusBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-xs text-slate-300">
+                <span id="netStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                <span id="netStatusText">P2P 星网就绪</span>
             </div>
 
             <!-- Sound Toggle -->
@@ -348,9 +362,9 @@
                 <div>
                     <div class="flex items-center gap-2 mb-1.5">
                         <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
-                        <h2 class="text-base font-bold text-white">创建联机房间</h2>
+                        <h2 class="text-base font-bold text-white">创建 P2P 联机房间</h2>
                     </div>
-                    <p class="text-xs text-slate-400 mb-4">生成专属房间号，发送给好友即可实时对战。</p>
+                    <p class="text-xs text-slate-400 mb-4">无需后端服务器，生成专属房间号或邀请链接，好友打开即连。</p>
 
                     <!-- Board Size Selector -->
                     <div class="mb-4">
@@ -362,11 +376,10 @@
                         </div>
                     </div>
 
-                    <!-- Public Room Toggle -->
-                    <label class="flex items-center justify-between cursor-pointer mb-4 px-1">
-                        <span class="text-xs text-slate-300 font-medium">公开到大厅列表（允许路人加入）</span>
-                        <input id="isPublicCheckbox" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded cursor-pointer">
-                    </label>
+                    <div class="mb-4 px-2.5 py-2 rounded-xl bg-sky-950/30 border border-sky-500/20 text-[11px] text-sky-200/80 flex items-center gap-2">
+                        <span>📡</span>
+                        <span>支持跨公网 / 手机热点点对点直连</span>
+                    </div>
                 </div>
 
                 <button id="createRoomBtn" onclick="createOnlineRoom()"
@@ -382,13 +395,23 @@
                         <span class="w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_8px_#fb7185]"></span>
                         <h2 class="text-base font-bold text-white">加入好友房间</h2>
                     </div>
-                    <p class="text-xs text-slate-400 mb-4">输入 4 位房间号，立即进入战局。</p>
+                    <p class="text-xs text-slate-400 mb-4">输入 4 位房间号，或直接打开好友分享的邀请链接。</p>
 
-                    <div class="mb-4">
+                    <div class="mb-3">
                         <label class="block text-xs font-semibold text-slate-400 mb-1.5">4 位房间代码</label>
                         <input id="joinCodeInput" type="text" maxlength="4" placeholder="例如: A7K9"
                             oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
+                            onkeydown="if(event.key==='Enter') joinOnlineRoom()"
                             class="w-full bg-slate-950/90 border border-slate-700/80 focus:border-rose-400 rounded-xl px-3.5 py-2.5 text-center text-lg font-black tracking-[0.35em] text-rose-300 uppercase outline-none transition">
+                    </div>
+
+                    <!-- Recent Room History -->
+                    <div id="recentRoomsWrapper" class="hidden mb-3">
+                        <div class="flex items-center justify-between text-[11px] text-slate-500 mb-1">
+                            <span>最近连接房间:</span>
+                            <button type="button" onclick="clearRecentRooms()" class="hover:text-slate-300">清空</button>
+                        </div>
+                        <div id="recentRoomsChips" class="flex flex-wrap gap-1.5"></div>
                     </div>
                 </div>
 
@@ -399,24 +422,21 @@
             </section>
         </div>
 
-        <!-- Public Rooms Live List -->
-        <section class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
-            <div class="flex items-center justify-between mb-3">
+        <!-- P2P Direct Connection Guide Banner -->
+        <section class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-4 shadow-xl">
+            <div class="flex items-center justify-between mb-2">
                 <div class="flex items-center gap-2">
                     <span class="relative flex h-2.5 w-2.5">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-sky-500"></span>
                     </span>
-                    <h3 class="text-sm font-bold text-slate-200">大厅公开房间</h3>
+                    <h3 class="text-xs sm:text-sm font-bold text-slate-200">纯静态 WebRTC 点对点直连架构</h3>
                 </div>
-                <span id="publicRoomCount" class="text-xs text-slate-400">正在搜索信号...</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">GitHub Pages 适配版</span>
             </div>
-
-            <div id="publicRoomsList" class="space-y-2 max-h-40 overflow-y-auto pr-1">
-                <div class="text-center py-4 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
-                    暂无等待中的公开房间，你可以创建一个或与星际 AI 演练
-                </div>
-            </div>
+            <p class="text-xs text-slate-400 leading-relaxed">
+                本游戏采用点对点（P2P）加密数据通道同步战局，无需中心服务器即可跨网络联机。房主创建房间后，点击<strong class="text-sky-300">「复制邀请链接」</strong>发给好友，对方打开链接即可自动填入房号并接入对战。
+            </p>
         </section>
 
         <!-- Solo / Local Practice Bar -->
@@ -457,12 +477,12 @@
 
             <div class="flex items-center gap-2">
                 <span class="text-xs text-slate-400 font-medium">第 <strong id="moveCountText" class="text-white">0</strong> 手</span>
-                <button id="copyRoomBtn" onclick="copyRoomInvite()" class="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-bold flex items-center gap-1 transition">
+                <button id="copyRoomBtn" onclick="copyRoomInvite('link')" class="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-bold flex items-center gap-1 transition">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
                     </svg>
-                    <span>复制房号</span>
+                    <span>邀请链接</span>
                 </button>
             </div>
         </div>
@@ -520,24 +540,29 @@
         </div>
 
         <!-- Main Game Grid Board Wrapper -->
-        <div class="relative w-full aspect-square max-w-[500px] mx-auto bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 sm:p-3.5 shadow-2xl">
+        <div id="boardContainer" class="relative w-full aspect-square max-w-[500px] mx-auto bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 sm:p-3.5 shadow-2xl">
             <div id="boardGrid" class="w-full h-full grid gap-1.5 sm:gap-2">
                 <!-- Grid cells injected dynamically by JS -->
             </div>
 
             <!-- Waiting Overlay (When Online P2 hasn't joined yet) -->
-            <div id="waitingOverlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-6 text-center z-20">
+            <div id="waitingOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-5 text-center z-20">
                 <div class="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center mb-3">
                     <div class="w-6 h-6 border-2 border-sky-400 border-t-transparent rounded-full animate-spin"></div>
                 </div>
-                <h3 class="text-base sm:text-lg font-black text-white mb-1">等待对手接入星网...</h3>
-                <p class="text-xs text-slate-400 mb-4 max-w-xs">将下方房间号发给好友，好友输入即可立即开战</p>
-                <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 mb-4">
+                <h3 class="text-base sm:text-lg font-black text-white mb-1">等待对手接入 P2P 星网...</h3>
+                <p class="text-xs text-slate-400 mb-3 max-w-xs">将邀请链接或房间号发给好友，双方无需在同一局域网即可直接连线</p>
+                <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 mb-4">
                     <span id="overlayRoomCode" class="font-mono text-2xl font-black tracking-[0.3em] text-sky-300">----</span>
                 </div>
-                <button onclick="copyRoomInvite()" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-sky-500/20 transition">
-                    一键复制邀请信息
-                </button>
+                <div class="flex flex-col sm:flex-row gap-2 w-full max-w-xs">
+                    <button onclick="copyRoomInvite('link')" class="flex-1 py-2.5 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-sky-500/20 transition">
+                        🔗 复制邀请链接
+                    </button>
+                    <button onclick="copyRoomInvite('code')" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm transition">
+                        复制房号
+                    </button>
+                </div>
             </div>
 
             <!-- Game Over / Victory Overlay -->
@@ -617,31 +642,38 @@
         </div>
     </div>
 
-    <!-- Firebase & Game Logic Module -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import {
-            getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc,
-            onSnapshot, collection
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    <!-- Pure Static PeerJS WebRTC P2P & Game Logic Script -->
+    <script>
+        // ==========================================
+        // 1. GLOBAL STATE & P2P CONFIGURATION
+        // ==========================================
+        const PEER_NS = 'stargrid-tactics-v1-';
+        const PEER_CONFIG = {
+            debug: 0,
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' },
+                    { urls: 'stun:global.stun.twilio.com:3478' }
+                ]
+            }
+        };
 
-        // ==========================================
-        // 1. GLOBAL STATE & CONFIGURATION
-        // ==========================================
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'star-grid-tactics-default';
-        let db = null;
-        let auth = null;
-        let currentUser = null;
-        let firebaseReady = false;
+        // P2P Network Objects
+        let peer = null;
+        let conn = null;
+        let heartbeatTimer = null;
+        let lastPongTime = 0;
 
         // Game & Room State
         let selectedBoardSize = 7;
         let gameMode = 'online'; // 'online' | 'ai' | 'local'
         let currentRoomCode = null;
-        let myPlayerRole = 1; // 1 (Cyan) or 2 (Rose)
-        let roomUnsubscribe = null;
-        let lobbyUnsubscribe = null;
+        let myPlayerRole = 1; // 1 (Host / Cyan) or 2 (Guest / Rose)
+        let p1Nickname = '指挥官 1';
+        let p2Nickname = '等待加入...';
+        let rematchFlags = { p1: false, p2: false };
 
         // Board State
         let boardSize = 7;
@@ -652,8 +684,6 @@
         let winner = 0;
         let lastMoveIdx = -1;
         let isAnimating = false;
-        let lastProcessedMoveSig = '';
-        let lastChatTimestamps = { p1: 0, p2: 0 };
 
         // Audio State
         let soundEnabled = true;
@@ -702,15 +732,15 @@
             }
         }
 
-        window.toggleSound = function () {
+        function toggleSound() {
             soundEnabled = !soundEnabled;
             document.getElementById('soundOnIcon').classList.toggle('hidden', !soundEnabled);
             document.getElementById('soundOffIcon').classList.toggle('hidden', soundEnabled);
             showToast(soundEnabled ? '音效已开启' : '音效已静音');
-        };
+        }
 
         // ==========================================
-        // 3. UI HELPERS & NOTIFICATIONS
+        // 3. UI HELPERS, HISTORY & NOTIFICATIONS
         // ==========================================
         function showToast(msg, type = 'info') {
             const container = document.getElementById('toastContainer');
@@ -727,15 +757,15 @@
                 el.style.opacity = '0';
                 el.style.transform = 'translateY(-8px)';
                 setTimeout(() => el.remove(), 300);
-            }, 2600);
+            }, 2800);
         }
 
-        window.randomizeNickname = function () {
+        function randomizeNickname() {
             const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
             const noun = NOUNS[Math.floor(Math.random() * NOUNS.length)];
             const num = Math.floor(10 + Math.random() * 89);
             document.getElementById('nicknameInput').value = `${adj}${noun}#${num}`;
-        };
+        }
 
         function getPlayerNickname() {
             const val = document.getElementById('nicknameInput').value.trim();
@@ -744,7 +774,7 @@
             return document.getElementById('nicknameInput').value.trim();
         }
 
-        window.selectBoardSize = function (size) {
+        function selectBoardSize(size) {
             selectedBoardSize = size;
             [6, 7, 8].forEach(s => {
                 const btn = document.getElementById(`sizeBtn${s}`);
@@ -754,10 +784,10 @@
                     btn.className = 'size-btn py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
                 }
             });
-        };
+        }
 
-        window.openRulesModal = () => document.getElementById('rulesModal').classList.remove('hidden');
-        window.closeRulesModal = () => document.getElementById('rulesModal').classList.add('hidden');
+        function openRulesModal() { document.getElementById('rulesModal').classList.remove('hidden'); }
+        function closeRulesModal() { document.getElementById('rulesModal').classList.add('hidden'); }
 
         function switchView(viewName) {
             document.getElementById('lobbyView').classList.toggle('hidden', viewName !== 'lobby');
@@ -777,101 +807,43 @@
             }
         }
 
-        // ==========================================
-        // 4. FIREBASE INITIALIZATION & AUTH
-        // ==========================================
-        async function initFirebase() {
+        function saveRecentRoom(code) {
             try {
-                if (typeof __firebase_config === 'undefined') {
-                    updateNetBadge('error', '离线演练模式');
-                    return;
-                }
-                const firebaseConfig = JSON.parse(__firebase_config);
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                currentUser = auth.currentUser;
-                if (currentUser) {
-                    firebaseReady = true;
-                    updateNetBadge('online', '星网已连接');
-                    subscribePublicRooms();
-
-                    // Check URL parameter ?room=XXXX for direct invite links
-                    const urlParams = new URLSearchParams(window.location.search);
-                    const inviteCode = urlParams.get('room');
-                    if (inviteCode && inviteCode.length === 4) {
-                        document.getElementById('joinCodeInput').value = inviteCode.toUpperCase();
-                        joinOnlineRoom();
-                    }
-                }
-            } catch (err) {
-                console.error('Firebase init error:', err);
-                updateNetBadge('error', '星网离线 (可用本地/AI)');
-            }
+                let list = JSON.parse(localStorage.getItem('stargrid_recent_rooms') || '[]');
+                list = [code, ...list.filter(c => c !== code)].slice(0, 4);
+                localStorage.setItem('stargrid_recent_rooms', JSON.stringify(list));
+                renderRecentRooms();
+            } catch (e) {}
         }
 
-        // ==========================================
-        // 5. LOBBY PUBLIC ROOMS LISTENER
-        // ==========================================
-        function subscribePublicRooms() {
-            if (!firebaseReady || !currentUser) return;
-            const roomsCol = collection(db, 'artifacts', appId, 'public', 'data', 'star_grid_rooms');
+        function clearRecentRooms() {
+            try {
+                localStorage.removeItem('stargrid_recent_rooms');
+                renderRecentRooms();
+            } catch (e) {}
+        }
 
-            lobbyUnsubscribe = onSnapshot(roomsCol, (snapshot) => {
-                const listEl = document.getElementById('publicRoomsList');
-                const countEl = document.getElementById('publicRoomCount');
-                const now = Date.now();
-                const openRooms = [];
-
-                snapshot.forEach(docSnap => {
-                    const data = docSnap.data();
-                    // Filter waiting public rooms created within the last 30 minutes
-                    if (
-                        data.status === 'waiting' &&
-                        data.isPublic &&
-                        !data.p2Id &&
-                        data.p1Id !== currentUser.uid &&
-                        (now - (data.updatedAt || 0) < 30 * 60 * 1000)
-                    ) {
-                        openRooms.push({ id: docSnap.id, ...data });
-                    }
-                });
-
-                openRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-                countEl.textContent = `${openRooms.length} 个房间等待中`;
-
-                if (openRooms.length === 0) {
-                    listEl.innerHTML = `
-                        <div class="text-center py-4 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
-                            暂无等待中的公开房间，你可以创建一个或与星际 AI 演练
-                        </div>`;
+        function renderRecentRooms() {
+            try {
+                const list = JSON.parse(localStorage.getItem('stargrid_recent_rooms') || '[]');
+                const wrapper = document.getElementById('recentRoomsWrapper');
+                const chips = document.getElementById('recentRoomsChips');
+                if (!list.length) {
+                    wrapper.classList.add('hidden');
                     return;
                 }
-
-                listEl.innerHTML = openRooms.map(r => `
-                    <div class="flex items-center justify-between bg-slate-950/80 hover:bg-slate-800/70 border border-slate-800 rounded-xl px-3.5 py-2.5 transition">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 font-mono font-bold text-xs border border-sky-500/30">${r.roomCode}</span>
-                            <div class="truncate">
-                                <div class="text-xs font-bold text-slate-200 truncate">${escapeHtml(r.p1Name || '未知指挥官')}</div>
-                                <div class="text-[11px] text-slate-500">${r.size || 7}×${r.size || 7} 棋盘</div>
-                            </div>
-                        </div>
-                        <button onclick="quickJoinPublicRoom('${r.roomCode}')" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/40 text-xs font-bold transition shrink-0">
-                            加入战局
-                        </button>
-                    </div>
+                wrapper.classList.remove('hidden');
+                chips.innerHTML = list.map(code => `
+                    <button type="button" onclick="quickFillRoom('${code}')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono text-xs font-bold text-rose-300 transition">
+                        ${code}
+                    </button>
                 `).join('');
-            }, (error) => {
-                console.error('Lobby listener error:', error);
-            });
+            } catch (e) {}
+        }
+
+        function quickFillRoom(code) {
+            document.getElementById('joinCodeInput').value = code;
+            joinOnlineRoom();
         }
 
         function escapeHtml(str) {
@@ -881,7 +853,372 @@
         }
 
         // ==========================================
-        // 6. CORE GAME ENGINE (CRITICAL MASS & CASCADES)
+        // 4. PEERJS P2P NETWORKING ENGINE
+        // ==========================================
+        function cleanupPeer() {
+            if (heartbeatTimer) {
+                clearInterval(heartbeatTimer);
+                heartbeatTimer = null;
+            }
+            if (conn) {
+                try { conn.close(); } catch (e) {}
+                conn = null;
+            }
+            if (peer) {
+                try { peer.destroy(); } catch (e) {}
+                peer = null;
+            }
+        }
+
+        function startHeartbeat() {
+            if (heartbeatTimer) clearInterval(heartbeatTimer);
+            lastPongTime = Date.now();
+            heartbeatTimer = setInterval(() => {
+                if (!conn || !conn.open) return;
+                if (Date.now() - lastPongTime > 12000) {
+                    showToast('与对手的心跳超时，星网连接已断开', 'error');
+                    updateNetBadge('error', 'P2P 连接断开');
+                    cleanupPeer();
+                    if (gameStatus !== 'finished') {
+                        leaveRoom(true);
+                    }
+                    return;
+                }
+                sendP2P({ type: 'PING', ts: Date.now() });
+            }, 3000);
+        }
+
+        function sendP2P(payload) {
+            if (conn && conn.open) {
+                try {
+                    conn.send(payload);
+                } catch (e) {
+                    console.error('P2P send error:', e);
+                }
+            }
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars[Math.floor(Math.random() * chars.length)];
+            }
+            return code;
+        }
+
+        // --- HOST: Create P2P Room ---
+        function createOnlineRoom(retryCount = 0) {
+            if (typeof Peer === 'undefined') {
+                showToast('P2P 组件加载失败，请刷新页面或检查网络', 'error');
+                updateNetBadge('error', '信令组件未加载');
+                return;
+            }
+
+            const btn = document.getElementById('createRoomBtn');
+            btn.disabled = true;
+            btn.textContent = '正在注册星网节点...';
+            updateNetBadge('connecting', '连接信令服务器...');
+
+            cleanupPeer();
+
+            const nickname = getPlayerNickname();
+            const code = generateRoomCode();
+            const peerId = PEER_NS + code;
+
+            const newPeer = new Peer(peerId, PEER_CONFIG);
+            peer = newPeer;
+
+            newPeer.on('open', () => {
+                btn.disabled = false;
+                btn.textContent = '创建房间';
+                updateNetBadge('online', `房主已在线 (${code})`);
+
+                gameMode = 'online';
+                currentRoomCode = code;
+                myPlayerRole = 1;
+                p1Nickname = nickname;
+                p2Nickname = '等待加入...';
+                rematchFlags = { p1: false, p2: false };
+
+                boardSize = selectedBoardSize;
+                boardState = createEmptyBoard(boardSize);
+                currentTurn = 1;
+                moveCount = 0;
+                gameStatus = 'waiting';
+                winner = 0;
+                lastMoveIdx = -1;
+
+                buildGridDOM(boardSize);
+                setupOnlineArenaUI(code);
+                switchView('game');
+                updateTurnAndOverlays();
+                renderBoardFrame(boardState, [], -1);
+                showToast(`房间 ${code} 创建成功！等待好友加入`, 'success');
+            });
+
+            newPeer.on('connection', (incomingConn) => {
+                // Only allow 1 opponent
+                if (conn && conn.open) {
+                    incomingConn.on('open', () => {
+                        incomingConn.send({ type: 'ROOM_FULL' });
+                        setTimeout(() => incomingConn.close(), 300);
+                    });
+                    return;
+                }
+
+                conn = incomingConn;
+                setupDataChannelHandlers(conn);
+            });
+
+            newPeer.on('error', (err) => {
+                console.error('Host Peer error:', err);
+                if (err.type === 'unavailable-id' && retryCount < 4) {
+                    // Collision on 4-char room code, regenerate automatically
+                    createOnlineRoom(retryCount + 1);
+                    return;
+                }
+                btn.disabled = false;
+                btn.textContent = '创建房间';
+                updateNetBadge('error', '信令连接异常');
+                showToast(`创建失败 (${err.type || '网络波动'})，请重试`, 'error');
+            });
+        }
+
+        // --- GUEST: Join P2P Room ---
+        function joinOnlineRoom() {
+            if (typeof Peer === 'undefined') {
+                showToast('P2P 组件加载失败，请刷新页面', 'error');
+                return;
+            }
+
+            const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+            if (code.length !== 4) {
+                showToast('请输入完整的 4 位房间代码', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('joinRoomBtn');
+            btn.disabled = true;
+            btn.textContent = '正在呼叫房主...';
+            updateNetBadge('connecting', `连接房间 ${code}...`);
+
+            cleanupPeer();
+
+            const nickname = getPlayerNickname();
+            const hostPeerId = PEER_NS + code;
+            const guestPeer = new Peer(PEER_CONFIG);
+            peer = guestPeer;
+
+            let connectTimeout = setTimeout(() => {
+                if (gameStatus !== 'playing') {
+                    btn.disabled = false;
+                    btn.textContent = '加入对战';
+                    updateNetBadge('error', '连接超时');
+                    showToast('连接超时：未找到该房间或对方网络阻断', 'error');
+                    cleanupPeer();
+                }
+            }, 12000);
+
+            guestPeer.on('open', () => {
+                const outgoingConn = guestPeer.connect(hostPeerId, { reliable: true });
+                conn = outgoingConn;
+
+                outgoingConn.on('open', () => {
+                    clearTimeout(connectTimeout);
+                    btn.disabled = false;
+                    btn.textContent = '加入对战';
+
+                    gameMode = 'online';
+                    currentRoomCode = code;
+                    myPlayerRole = 2;
+                    p2Nickname = nickname;
+                    rematchFlags = { p1: false, p2: false };
+
+                    saveRecentRoom(code);
+                    setupDataChannelHandlers(outgoingConn);
+
+                    // Send handshake HELLO to Host
+                    sendP2P({ type: 'HELLO', nickname: nickname });
+                });
+
+                outgoingConn.on('error', (err) => {
+                    clearTimeout(connectTimeout);
+                    btn.disabled = false;
+                    btn.textContent = '加入对战';
+                    showToast('数据通道建立失败，请重试', 'error');
+                });
+            });
+
+            guestPeer.on('error', (err) => {
+                clearTimeout(connectTimeout);
+                btn.disabled = false;
+                btn.textContent = '加入对战';
+                updateNetBadge('error', '未找到目标房间');
+                if (err.type === 'peer-unavailable') {
+                    showToast(`房间 ${code} 不存在或房主已离开`, 'error');
+                } else {
+                    showToast(`连接失败 (${err.type || '网络错误'})`, 'error');
+                }
+                cleanupPeer();
+            });
+        }
+
+        // --- Shared DataChannel Message Router ---
+        function setupDataChannelHandlers(channel) {
+            startHeartbeat();
+
+            channel.on('data', async (msg) => {
+                if (!msg || typeof msg !== 'object') return;
+                lastPongTime = Date.now();
+
+                switch (msg.type) {
+                    case 'PING':
+                        sendP2P({ type: 'PONG', ts: msg.ts });
+                        break;
+
+                    case 'PONG':
+                        // Heartbeat confirmed
+                        break;
+
+                    case 'ROOM_FULL':
+                        showToast('该房间已满员，正在激战中', 'error');
+                        leaveRoom(true);
+                        break;
+
+                    case 'HELLO':
+                        // Received by Host when Guest connects
+                        if (myPlayerRole === 1) {
+                            p2Nickname = msg.nickname || '客机指挥官';
+                            gameStatus = 'playing';
+                            currentTurn = 1;
+                            moveCount = 0;
+                            lastMoveIdx = -1;
+                            winner = 0;
+                            rematchFlags = { p1: false, p2: false };
+                            boardState = createEmptyBoard(boardSize);
+
+                            updateNetBadge('online', `P2P 直连中 (${currentRoomCode})`);
+                            setupOnlineArenaUI(currentRoomCode);
+                            updateTurnAndOverlays();
+                            renderBoardFrame(boardState, [], -1);
+                            playSound('win');
+                            showToast(`${p2Nickname} 已接入战局！`, 'success');
+
+                            // Send authoritative initial state to Guest
+                            sendP2P({
+                                type: 'WELCOME',
+                                size: boardSize,
+                                p1Name: p1Nickname,
+                                p2Name: p2Nickname,
+                                turn: currentTurn,
+                                board: boardState
+                            });
+                        }
+                        break;
+
+                    case 'WELCOME':
+                        // Received by Guest from Host
+                        if (myPlayerRole === 2) {
+                            boardSize = msg.size;
+                            p1Nickname = msg.p1Name || '房主指挥官';
+                            boardState = msg.board;
+                            currentTurn = msg.turn;
+                            moveCount = 0;
+                            lastMoveIdx = -1;
+                            winner = 0;
+                            gameStatus = 'playing';
+                            rematchFlags = { p1: false, p2: false };
+
+                            updateNetBadge('online', `P2P 直连中 (${currentRoomCode})`);
+                            buildGridDOM(boardSize);
+                            setupOnlineArenaUI(currentRoomCode);
+                            switchView('game');
+                            updateTurnAndOverlays();
+                            renderBoardFrame(boardState, [], -1);
+                            playSound('win');
+                            showToast(`已成功连接房主 ${p1Nickname}！`, 'success');
+                        }
+                        break;
+
+                    case 'MOVE_REQ':
+                        // Guest requests a move -> Host validates & executes
+                        if (myPlayerRole === 1 && gameStatus === 'playing' && currentTurn === 2 && !isAnimating) {
+                            const idx = msg.index;
+                            if (idx >= 0 && idx < boardState.length && (boardState[idx].owner === 0 || boardState[idx].owner === 2)) {
+                                await executeAuthoritativeMove(idx, 2);
+                            }
+                        }
+                        break;
+
+                    case 'SYNC_MOVE':
+                        // Authoritative move broadcast from Host -> Guest replays animation & syncs
+                        if (myPlayerRole === 2) {
+                            await applySyncedMove(msg);
+                        }
+                        break;
+
+                    case 'CHAT':
+                        const senderRole = myPlayerRole === 1 ? 2 : 1;
+                        displayChatBubble(senderRole, msg.text);
+                        break;
+
+                    case 'REMATCH_REQ':
+                        if (myPlayerRole === 1) {
+                            rematchFlags.p2 = true;
+                            checkAndTriggerOnlineRematch();
+                        } else {
+                            rematchFlags.p1 = true;
+                            updateTurnAndOverlays();
+                        }
+                        break;
+
+                    case 'REMATCH_START':
+                        if (myPlayerRole === 2) {
+                            boardState = msg.board;
+                            currentTurn = msg.turn;
+                            moveCount = 0;
+                            lastMoveIdx = -1;
+                            winner = 0;
+                            gameStatus = 'playing';
+                            rematchFlags = { p1: false, p2: false };
+                            updateTurnAndOverlays();
+                            renderBoardFrame(boardState, [], -1);
+                            showToast('新一局对战开始！', 'success');
+                        }
+                        break;
+
+                    case 'LEAVE':
+                        showToast('对手已离开房间', 'error');
+                        leaveRoom(true);
+                        break;
+                }
+            });
+
+            channel.on('close', () => {
+                if (gameMode === 'online' && currentRoomCode) {
+                    showToast('对手已断开星网连接', 'error');
+                    updateNetBadge('error', '对手已断线');
+                    leaveRoom(true);
+                }
+            });
+        }
+
+        function setupOnlineArenaUI(code) {
+            document.getElementById('roomModeLabel').textContent = 'P2P 直连';
+            document.getElementById('roomCodeDisplay').textContent = code;
+            document.getElementById('overlayRoomCode').textContent = code;
+            document.getElementById('copyRoomBtn').classList.remove('hidden');
+            document.getElementById('quickChatBar').classList.remove('hidden');
+
+            document.getElementById('p1NameText').textContent = p1Nickname;
+            document.getElementById('p2NameText').textContent = p2Nickname;
+            document.getElementById('p1YouTag').classList.toggle('hidden', myPlayerRole !== 1);
+            document.getElementById('p2YouTag').classList.toggle('hidden', myPlayerRole !== 2);
+        }
+
+        // ==========================================
+        // 5. CORE GAME ENGINE (CRITICAL MASS & CASCADES)
         // ==========================================
         function createEmptyBoard(size) {
             return Array.from({ length: size * size }, () => ({ owner: 0, count: 0 }));
@@ -925,12 +1262,6 @@
             return 0;
         }
 
-        /**
-         * Simulates a move synchronously and returns:
-         * - finalBoard: the settled board state
-         * - frames: array of intermediate steps { board, explodedIndices } for smooth animation
-         * - winner: 0 | 1 | 2
-         */
         function computeMoveOutcome(initialBoard, size, cellIndex, player, nextMoveNumber) {
             const working = cloneBoard(initialBoard);
             const frames = [];
@@ -941,7 +1272,7 @@
             frames.push({ board: cloneBoard(working), exploded: [] });
 
             let safetyCounter = 0;
-            const maxWaves = size * size * 8; // Prevent infinite loops if board is completely saturated
+            const maxWaves = size * size * 8;
 
             while (safetyCounter < maxWaves) {
                 const toExplode = [];
@@ -953,7 +1284,6 @@
 
                 if (toExplode.length === 0) break;
 
-                // Execute simultaneous wave explosion
                 for (const idx of toExplode) {
                     const crit = getCriticalMass(idx, size);
                     working[idx].count -= crit;
@@ -970,7 +1300,6 @@
 
                 frames.push({ board: cloneBoard(working), exploded: [...toExplode] });
 
-                // Stop immediately if a player has already eliminated the opponent mid-cascade
                 const midWinner = checkWinnerOnBoard(working, nextMoveNumber);
                 if (midWinner !== 0) {
                     return { finalBoard: working, frames, winner: midWinner };
@@ -984,7 +1313,7 @@
         }
 
         // ==========================================
-        // 7. BOARD RENDERING & CASCADE ANIMATION
+        // 6. BOARD RENDERING & CASCADE ANIMATION
         // ==========================================
         function buildGridDOM(size) {
             const gridEl = document.getElementById('boardGrid');
@@ -1006,7 +1335,7 @@
             }
         }
 
-        function renderBoardFrame(board, explodedIndices = [], highlightLastIdx = -1) {
+        function renderBoardFrame(board, explodedIndices = [], highlightLastIdx = -1, waveOwner = currentTurn) {
             const canInteract = (
                 !isAnimating &&
                 gameStatus === 'playing' &&
@@ -1025,11 +1354,9 @@
                 const crit = getCriticalMass(i, boardSize);
                 const isCritical = cell.count > 0 && cell.count === crit - 1;
 
-                // Tally scores
                 if (cell.owner === 1) { p1Orbs += cell.count; p1Cells++; }
                 else if (cell.owner === 2) { p2Orbs += cell.count; p2Cells++; }
 
-                // Base classes
                 let cls = 'grid-cell';
                 if (cell.owner === 1) {
                     cls += ' cell-p1';
@@ -1039,7 +1366,6 @@
                     if (isCritical) cls += ' cell-critical-p2';
                 }
 
-                // Interaction state
                 const isLegalTarget = canInteract && (cell.owner === 0 || cell.owner === currentTurn);
                 if (isLegalTarget) {
                     cls += ' turn-active';
@@ -1048,11 +1374,8 @@
                 }
 
                 cellEl.className = cls;
-
-                // Last move indicator
                 lastDotEl.classList.toggle('hidden', i !== highlightLastIdx);
 
-                // Render Orbs inside cell
                 const displayCount = Math.min(cell.count, 4);
                 clusterEl.className = `orb-cluster orb-count-${displayCount} ${isCritical ? 'orb-jitter' : ''}`;
 
@@ -1067,18 +1390,16 @@
                     clusterEl.innerHTML = orbsHtml;
                 }
 
-                // Trigger shockwave visual if this cell just exploded
                 if (explodedIndices.includes(i)) {
                     const ring = document.createElement('div');
                     ring.className = 'explosion-ring';
-                    ring.style.border = currentTurn === 1 ? '3px solid #38bdf8' : '3px solid #fb7185';
-                    ring.style.boxShadow = currentTurn === 1 ? '0 0 18px #38bdf8' : '0 0 18px #fb7185';
+                    ring.style.border = waveOwner === 1 ? '3px solid #38bdf8' : '3px solid #fb7185';
+                    ring.style.boxShadow = waveOwner === 1 ? '0 0 18px #38bdf8' : '0 0 18px #fb7185';
                     cellEl.appendChild(ring);
                     setTimeout(() => ring.remove(), 460);
                 }
             }
 
-            // Update HUD numbers & progress bar
             document.getElementById('p1OrbsText').textContent = p1Orbs;
             document.getElementById('p1CellsText').textContent = p1Cells;
             document.getElementById('p2OrbsText').textContent = p2Orbs;
@@ -1095,8 +1416,15 @@
             }
         }
 
-        async function playFramesSequence(frames, highlightIdx) {
+        async function playFramesSequence(frames, highlightIdx, actorPlayer) {
             isAnimating = true;
+            const container = document.getElementById('boardContainer');
+            if (frames.length >= 3 && container) {
+                container.classList.remove('board-shake');
+                void container.offsetWidth;
+                container.classList.add('board-shake');
+            }
+
             for (let f = 0; f < frames.length; f++) {
                 const frame = frames[f];
                 if (f === 0) {
@@ -1104,242 +1432,20 @@
                 } else {
                     playSound('explode', f - 1);
                 }
-                renderBoardFrame(frame.board, frame.exploded, highlightIdx);
+                renderBoardFrame(frame.board, frame.exploded, highlightIdx, actorPlayer);
                 if (f < frames.length - 1) {
-                    await new Promise(res => setTimeout(res, 260));
+                    await new Promise(res => setTimeout(res, 250));
                 }
             }
             isAnimating = false;
         }
 
-        // ==========================================
-        // 8. ONLINE ROOM CREATION, JOINING & SYNC
-        // ==========================================
-        function generateRoomCode() {
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            let code = '';
-            for (let i = 0; i < 4; i++) {
-                code += chars[Math.floor(Math.random() * chars.length)];
-            }
-            return code;
-        }
-
-        window.createOnlineRoom = async function () {
-            if (!firebaseReady || !currentUser) {
-                showToast('星网未连接，请先使用人机演练或本地双人模式', 'error');
-                return;
-            }
-
-            const btn = document.getElementById('createRoomBtn');
-            btn.disabled = true;
-            btn.textContent = '创建中...';
-
-            try {
-                const nickname = getPlayerNickname();
-                const code = generateRoomCode();
-                const isPublic = document.getElementById('isPublicCheckbox').checked;
-                const initialBoard = createEmptyBoard(selectedBoardSize);
-
-                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_grid_rooms', code);
-                await setDoc(roomRef, {
-                    roomCode: code,
-                    size: selectedBoardSize,
-                    isPublic,
-                    status: 'waiting',
-                    p1Id: currentUser.uid,
-                    p1Name: nickname,
-                    p2Id: null,
-                    p2Name: null,
-                    turn: 1,
-                    moveCount: 0,
-                    lastMoveIdx: -1,
-                    lastMoveBy: 0,
-                    boardJson: JSON.stringify(initialBoard),
-                    winner: 0,
-                    rematchP1: false,
-                    rematchP2: false,
-                    chatP1: null,
-                    chatP2: null,
-                    updatedAt: Date.now()
-                });
-
-                gameMode = 'online';
-                currentRoomCode = code;
-                myPlayerRole = 1;
-                lastProcessedMoveSig = '';
-                subscribeToRoom(code);
-                switchView('game');
-                showToast(`房间 ${code} 创建成功！`, 'success');
-            } catch (err) {
-                console.error('Create room failed:', err);
-                showToast('创建房间失败，请稍后重试', 'error');
-            } finally {
-                btn.disabled = false;
-                btn.textContent = '创建房间';
-            }
-        };
-
-        window.quickJoinPublicRoom = function (code) {
-            document.getElementById('joinCodeInput').value = code;
-            joinOnlineRoom();
-        };
-
-        window.joinOnlineRoom = async function () {
-            if (!firebaseReady || !currentUser) {
-                showToast('星网未连接，请先体验人机或本地模式', 'error');
-                return;
-            }
-
-            const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
-            if (code.length !== 4) {
-                showToast('请输入完整的 4 位房间代码', 'error');
-                return;
-            }
-
-            const btn = document.getElementById('joinRoomBtn');
-            btn.disabled = true;
-            btn.textContent = '接入中...';
-
-            try {
-                const nickname = getPlayerNickname();
-                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_grid_rooms', code);
-                const snap = await getDoc(roomRef);
-
-                if (!snap.exists()) {
-                    showToast('未找到该房间号，请核对后重试', 'error');
-                    return;
-                }
-
-                const data = snap.data();
-
-                // Rejoin if already P1 or P2
-                if (data.p1Id === currentUser.uid) {
-                    myPlayerRole = 1;
-                } else if (data.p2Id === currentUser.uid) {
-                    myPlayerRole = 2;
-                } else if (!data.p2Id && data.status === 'waiting') {
-                    myPlayerRole = 2;
-                    await updateDoc(roomRef, {
-                        p2Id: currentUser.uid,
-                        p2Name: nickname,
-                        status: 'playing',
-                        updatedAt: Date.now()
-                    });
-                } else {
-                    showToast('该房间已满员或正在激战中', 'error');
-                    return;
-                }
-
-                gameMode = 'online';
-                currentRoomCode = code;
-                lastProcessedMoveSig = '';
-                subscribeToRoom(code);
-                switchView('game');
-                showToast(`已成功加入房间 ${code}`, 'success');
-            } catch (err) {
-                console.error('Join room error:', err);
-                showToast('加入房间时发生错误', 'error');
-            } finally {
-                btn.disabled = false;
-                btn.textContent = '加入对战';
-            }
-        };
-
-        function subscribeToRoom(code) {
-            if (roomUnsubscribe) roomUnsubscribe();
-            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_grid_rooms', code);
-
-            roomUnsubscribe = onSnapshot(roomRef, async (snap) => {
-                if (!snap.exists()) {
-                    showToast('房主已解散该房间', 'error');
-                    leaveRoom(true);
-                    return;
-                }
-
-                const data = snap.data();
-                const remoteBoard = JSON.parse(data.boardJson);
-
-                // Initialize grid DOM if size changed or first load
-                if (boardSize !== data.size || document.getElementById('boardGrid').children.length === 0) {
-                    boardSize = data.size;
-                    buildGridDOM(boardSize);
-                }
-
-                // Update Header & Player Cards
-                document.getElementById('roomModeLabel').textContent = '在线联机';
-                document.getElementById('roomCodeDisplay').textContent = data.roomCode;
-                document.getElementById('overlayRoomCode').textContent = data.roomCode;
-                document.getElementById('copyRoomBtn').classList.remove('hidden');
-                document.getElementById('quickChatBar').classList.remove('hidden');
-
-                document.getElementById('p1NameText').textContent = data.p1Name || '玩家 1';
-                document.getElementById('p2NameText').textContent = data.p2Name || '等待加入...';
-                document.getElementById('p1YouTag').classList.toggle('hidden', myPlayerRole !== 1);
-                document.getElementById('p2YouTag').classList.toggle('hidden', myPlayerRole !== 2);
-
-                // Check incoming chat bubbles
-                if (data.chatP1 && data.chatP1.ts > lastChatTimestamps.p1) {
-                    lastChatTimestamps.p1 = data.chatP1.ts;
-                    displayChatBubble(1, data.chatP1.text);
-                }
-                if (data.chatP2 && data.chatP2.ts > lastChatTimestamps.p2) {
-                    lastChatTimestamps.p2 = data.chatP2.ts;
-                    displayChatBubble(2, data.chatP2.text);
-                }
-
-                // Handle Rematch Reset
-                if (data.status === 'playing' && data.moveCount === 0) {
-                    lastProcessedMoveSig = '';
-                    boardState = remoteBoard;
-                    currentTurn = data.turn;
-                    moveCount = 0;
-                    gameStatus = 'playing';
-                    winner = 0;
-                    lastMoveIdx = -1;
-                    updateTurnAndOverlays(data);
-                    renderBoardFrame(boardState, [], -1);
-                    return;
-                }
-
-                const moveSig = `${data.moveCount}_${data.lastMoveIdx}`;
-                const isOpponentNewMove = (
-                    data.moveCount > moveCount &&
-                    data.lastMoveBy !== myPlayerRole &&
-                    moveSig !== lastProcessedMoveSig &&
-                    data.lastMoveIdx >= 0
-                );
-
-                if (isOpponentNewMove && boardState.length === remoteBoard.length) {
-                    lastProcessedMoveSig = moveSig;
-                    // Replay opponent's cascade locally for dramatic visual clarity
-                    const sim = computeMoveOutcome(boardState, boardSize, data.lastMoveIdx, data.lastMoveBy, data.moveCount);
-                    currentTurn = data.lastMoveBy; // Temporarily match explosion color
-                    await playFramesSequence(sim.frames, data.lastMoveIdx);
-                }
-
-                // Sync authoritative state
-                boardState = remoteBoard;
-                currentTurn = data.turn;
-                moveCount = data.moveCount;
-                gameStatus = data.status;
-                winner = data.winner || 0;
-                lastMoveIdx = data.lastMoveIdx;
-
-                updateTurnAndOverlays(data);
-                renderBoardFrame(boardState, [], lastMoveIdx);
-            }, (error) => {
-                console.error('Room sync error:', error);
-            });
-        }
-
-        function updateTurnAndOverlays(data = {}) {
+        function updateTurnAndOverlays() {
             document.getElementById('moveCountText').textContent = moveCount;
 
-            // Waiting overlay
             const showWaiting = (gameMode === 'online' && gameStatus === 'waiting');
             document.getElementById('waitingOverlay').classList.toggle('hidden', !showWaiting);
 
-            // Active turn card glow
             const p1Card = document.getElementById('p1Card');
             const p2Card = document.getElementById('p2Card');
             const banner = document.getElementById('turnBanner');
@@ -1347,7 +1453,7 @@
             if (gameStatus === 'waiting') {
                 p1Card.className = 'relative rounded-xl p-2.5 border bg-slate-950/70 border-slate-800';
                 p2Card.className = 'relative rounded-xl p-2.5 border bg-slate-950/70 border-slate-800';
-                banner.textContent = '等待对手加入房间...';
+                banner.textContent = '等待对手接入 P2P 房间...';
                 banner.className = 'mt-2.5 text-center py-1.5 px-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs sm:text-sm font-bold text-slate-400';
             } else if (gameStatus === 'playing') {
                 if (currentTurn === 1) {
@@ -1366,7 +1472,6 @@
                 }
             }
 
-            // Game Over Overlay
             const overEl = document.getElementById('gameOverOverlay');
             if (gameStatus === 'finished' && winner !== 0) {
                 overEl.classList.remove('hidden');
@@ -1393,13 +1498,12 @@
                 }
                 subEl.textContent = `共经历 ${moveCount} 手交锋，通过连锁反应彻底清除了敌方能量核心`;
 
-                // Rematch status text for online
                 const rematchStatus = document.getElementById('rematchStatusText');
                 if (gameMode === 'online') {
-                    if (data.rematchP1 && data.rematchP2) {
+                    if (rematchFlags.p1 && rematchFlags.p2) {
                         rematchStatus.textContent = '双方已准备，正在重置棋盘...';
-                    } else if (data.rematchP1 || data.rematchP2) {
-                        const iReady = (myPlayerRole === 1 && data.rematchP1) || (myPlayerRole === 2 && data.rematchP2);
+                    } else if (rematchFlags.p1 || rematchFlags.p2) {
+                        const iReady = (myPlayerRole === 1 && rematchFlags.p1) || (myPlayerRole === 2 && rematchFlags.p2);
                         rematchStatus.textContent = iReady ? '已发送再战请求，等待对手确认...' : '对手请求再来一局！';
                     } else {
                         rematchStatus.textContent = '';
@@ -1413,7 +1517,7 @@
         }
 
         // ==========================================
-        // 9. PLAYER MOVE EXECUTION & AI OPPONENT
+        // 7. PLAYER MOVE EXECUTION & AI OPPONENT
         // ==========================================
         async function handleCellClick(index) {
             if (isAnimating || gameStatus !== 'playing') return;
@@ -1428,20 +1532,44 @@
                 return;
             }
 
-            await executeMove(index, currentTurn);
+            if (gameMode === 'online') {
+                if (myPlayerRole === 1) {
+                    // Host executes authoritatively and broadcasts
+                    await executeAuthoritativeMove(index, 1);
+                } else {
+                    // Guest sends MOVE_REQ to Host
+                    isAnimating = true; // Prevent double clicks while waiting for Host ACK
+                    sendP2P({ type: 'MOVE_REQ', index });
+                    setTimeout(() => {
+                        if (isAnimating && currentTurn === 2) isAnimating = false;
+                    }, 1500);
+                }
+            } else {
+                await executeAuthoritativeMove(index, currentTurn);
+            }
         }
 
-        async function executeMove(index, player) {
+        async function executeAuthoritativeMove(index, player) {
             const nextMoveNumber = moveCount + 1;
             const sim = computeMoveOutcome(boardState, boardSize, index, player, nextMoveNumber);
             const nextTurn = player === 1 ? 2 : 1;
             const nextStatus = sim.winner !== 0 ? 'finished' : 'playing';
 
-            // Update local signature before Firestore write so snapshot doesn't double-animate
-            lastProcessedMoveSig = `${nextMoveNumber}_${index}`;
+            // If online Host, broadcast move immediately so Guest animates concurrently
+            if (gameMode === 'online' && myPlayerRole === 1) {
+                sendP2P({
+                    type: 'SYNC_MOVE',
+                    index,
+                    player,
+                    moveCount: nextMoveNumber,
+                    turn: nextTurn,
+                    status: nextStatus,
+                    winner: sim.winner,
+                    finalBoard: sim.finalBoard
+                });
+            }
 
-            // Play step-by-step cascade animation
-            await playFramesSequence(sim.frames, index);
+            await playFramesSequence(sim.frames, index, player);
 
             boardState = sim.finalBoard;
             moveCount = nextMoveNumber;
@@ -1454,27 +1582,31 @@
                 playSound('win');
             }
 
-            if (gameMode === 'online' && currentRoomCode && firebaseReady) {
-                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_grid_rooms', currentRoomCode);
-                await updateDoc(roomRef, {
-                    boardJson: JSON.stringify(boardState),
-                    turn: currentTurn,
-                    moveCount: moveCount,
-                    lastMoveIdx: index,
-                    lastMoveBy: player,
-                    status: gameStatus,
-                    winner: winner,
-                    updatedAt: Date.now()
-                });
-            } else {
-                updateTurnAndOverlays();
-                renderBoardFrame(boardState, [], lastMoveIdx);
+            updateTurnAndOverlays();
+            renderBoardFrame(boardState, [], lastMoveIdx, player);
 
-                // Trigger AI move if in AI mode
-                if (gameMode === 'ai' && gameStatus === 'playing' && currentTurn === 2) {
-                    setTimeout(triggerAIMove, 450);
-                }
+            if (gameMode === 'ai' && gameStatus === 'playing' && currentTurn === 2) {
+                setTimeout(triggerAIMove, 450);
             }
+        }
+
+        async function applySyncedMove(msg) {
+            const sim = computeMoveOutcome(boardState, boardSize, msg.index, msg.player, msg.moveCount);
+            await playFramesSequence(sim.frames, msg.index, msg.player);
+
+            boardState = msg.finalBoard;
+            moveCount = msg.moveCount;
+            lastMoveIdx = msg.index;
+            winner = msg.winner;
+            gameStatus = msg.status;
+            currentTurn = msg.turn;
+
+            if (winner !== 0) {
+                playSound('win');
+            }
+
+            updateTurnAndOverlays();
+            renderBoardFrame(boardState, [], lastMoveIdx, msg.player);
         }
 
         function triggerAIMove() {
@@ -1488,7 +1620,6 @@
             }
             if (legalMoves.length === 0) return;
 
-            // Heuristic evaluation for smart tactical play
             let bestScore = -Infinity;
             let bestMoves = [];
 
@@ -1503,17 +1634,14 @@
                 const crit = getCriticalMass(idx, boardSize);
                 const cell = boardState[idx];
 
-                // Prefer corners and edges early on
                 if (crit === 2) score += 14;
                 else if (crit === 3) score += 7;
 
-                // Evaluate resulting board advantage
                 let aiOrbs = 0, humanOrbs = 0;
                 for (let j = 0; j < sim.finalBoard.length; j++) {
                     const c = sim.finalBoard[j];
                     if (c.owner === 2) {
                         aiOrbs += c.count;
-                        // Bonus for priming critical cells
                         if (c.count === getCriticalMass(j, boardSize) - 1) score += 5;
                     } else if (c.owner === 1) {
                         humanOrbs += c.count;
@@ -1522,7 +1650,6 @@
 
                 score += (aiOrbs - humanOrbs) * 4;
 
-                // Penalize placing adjacent to an opponent's critical cell unless we explode it now
                 if (cell.count + 1 < crit) {
                     const neighbors = getNeighbors(idx, boardSize);
                     for (const n of neighbors) {
@@ -1533,7 +1660,6 @@
                     }
                 }
 
-                // Slight randomness for variety
                 score += Math.random() * 3.5;
 
                 if (score > bestScore) {
@@ -1545,13 +1671,14 @@
             }
 
             const chosenIdx = bestMoves[Math.floor(Math.random() * bestMoves.length)];
-            executeMove(chosenIdx, 2);
+            executeAuthoritativeMove(chosenIdx, 2);
         }
 
         // ==========================================
-        // 10. OFFLINE MODES, REMATCH, CHAT & EXIT
+        // 8. OFFLINE MODES, REMATCH, CHAT & INVITES
         // ==========================================
-        window.startOfflineGame = function (mode) {
+        function startOfflineGame(mode) {
+            cleanupPeer();
             gameMode = mode;
             boardSize = selectedBoardSize;
             boardState = createEmptyBoard(boardSize);
@@ -1578,53 +1705,54 @@
             switchView('game');
             updateTurnAndOverlays();
             renderBoardFrame(boardState, [], -1);
-        };
+        }
 
-        window.requestRematch = async function () {
+        function requestRematch() {
             if (gameMode !== 'online') {
                 startOfflineGame(gameMode);
                 return;
             }
 
-            if (!firebaseReady || !currentRoomCode) return;
-            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_grid_rooms', currentRoomCode);
-            const snap = await getDoc(roomRef);
-            if (!snap.exists()) return;
-            const data = snap.data();
-
-            const updates = { updatedAt: Date.now() };
-            if (myPlayerRole === 1) updates.rematchP1 = true;
-            if (myPlayerRole === 2) updates.rematchP2 = true;
-
-            const bothReady = (myPlayerRole === 1 ? true : data.rematchP1) && (myPlayerRole === 2 ? true : data.rematchP2);
-            if (bothReady) {
-                const freshBoard = createEmptyBoard(data.size);
-                // Alternate who starts first on rematch
-                const nextStarter = (data.winner === 1) ? 2 : 1;
-                Object.assign(updates, {
-                    boardJson: JSON.stringify(freshBoard),
-                    status: 'playing',
-                    turn: nextStarter,
-                    moveCount: 0,
-                    lastMoveIdx: -1,
-                    lastMoveBy: 0,
-                    winner: 0,
-                    rematchP1: false,
-                    rematchP2: false
-                });
+            if (myPlayerRole === 1) {
+                rematchFlags.p1 = true;
+                sendP2P({ type: 'REMATCH_REQ' });
+                checkAndTriggerOnlineRematch();
+            } else {
+                rematchFlags.p2 = true;
+                sendP2P({ type: 'REMATCH_REQ' });
+                updateTurnAndOverlays();
             }
+        }
 
-            await updateDoc(roomRef, updates);
-        };
+        function checkAndTriggerOnlineRematch() {
+            updateTurnAndOverlays();
+            if (myPlayerRole === 1 && rematchFlags.p1 && rematchFlags.p2) {
+                const nextStarter = (winner === 1) ? 2 : 1;
+                boardState = createEmptyBoard(boardSize);
+                currentTurn = nextStarter;
+                moveCount = 0;
+                lastMoveIdx = -1;
+                winner = 0;
+                gameStatus = 'playing';
+                rematchFlags = { p1: false, p2: false };
 
-        window.sendQuickChat = async function (text) {
-            if (gameMode !== 'online' || !firebaseReady || !currentRoomCode) return;
-            playSound('chat');
-            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_grid_rooms', currentRoomCode);
-            const payload = { text, ts: Date.now() };
-            const field = myPlayerRole === 1 ? 'chatP1' : 'chatP2';
-            await updateDoc(roomRef, { [field]: payload });
-        };
+                sendP2P({
+                    type: 'REMATCH_START',
+                    board: boardState,
+                    turn: currentTurn
+                });
+
+                updateTurnAndOverlays();
+                renderBoardFrame(boardState, [], -1);
+                showToast('新一局对战开始！', 'success');
+            }
+        }
+
+        function sendQuickChat(text) {
+            if (gameMode !== 'online') return;
+            displayChatBubble(myPlayerRole, text);
+            sendP2P({ type: 'CHAT', text });
+        }
 
         function displayChatBubble(playerNum, text) {
             playSound('chat');
@@ -1638,57 +1766,60 @@
             `;
         }
 
-        window.copyRoomInvite = function () {
+        function copyRoomInvite(mode = 'link') {
             if (!currentRoomCode) return;
-            const shareText = `来《星际领地战》和我一决高下！房间号：【${currentRoomCode}】`;
+            const baseUrl = window.location.origin + window.location.pathname;
+            const inviteUrl = `${baseUrl}?room=${currentRoomCode}`;
+            const shareText = mode === 'link'
+                ? `来《星际领地战》和我一决高下！点击链接直接加入（房号 ${currentRoomCode}）：${inviteUrl}`
+                : `《星际领地战》房间号：【${currentRoomCode}】`;
+
             const tempInput = document.createElement('textarea');
             tempInput.value = shareText;
             document.body.appendChild(tempInput);
             tempInput.select();
             try {
                 document.execCommand('copy');
-                showToast(`已复制邀请口令：房间号 ${currentRoomCode}`, 'success');
+                showToast(mode === 'link' ? '已复制邀请链接，发给好友点击即玩！' : `已复制房间号：${currentRoomCode}`, 'success');
             } catch (e) {
                 showToast(`房间号：${currentRoomCode}`, 'info');
             }
             document.body.removeChild(tempInput);
-        };
+        }
 
-        window.leaveRoom = async function (silent = false) {
-            if (roomUnsubscribe) {
-                roomUnsubscribe();
-                roomUnsubscribe = null;
+        function leaveRoom(silent = false) {
+            if (!silent && gameMode === 'online' && conn && conn.open) {
+                sendP2P({ type: 'LEAVE' });
             }
-
-            if (!silent && gameMode === 'online' && currentRoomCode && firebaseReady && currentUser) {
-                try {
-                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_grid_rooms', currentRoomCode);
-                    if (myPlayerRole === 1) {
-                        await deleteDoc(roomRef);
-                    } else if (myPlayerRole === 2) {
-                        await updateDoc(roomRef, {
-                            p2Id: null,
-                            p2Name: null,
-                            status: 'waiting',
-                            updatedAt: Date.now()
-                        });
-                    }
-                } catch (e) {
-                    // Ignore cleanup errors
-                }
-            }
-
+            cleanupPeer();
             currentRoomCode = null;
             gameStatus = 'waiting';
+            updateNetBadge('online', 'P2P 星网就绪');
             switchView('lobby');
-        };
+        }
 
         // ==========================================
-        // 11. BOOTSTRAP ON LOAD
+        // 9. BOOTSTRAP ON LOAD
         // ==========================================
         window.addEventListener('DOMContentLoaded', () => {
             randomizeNickname();
-            initFirebase();
+            renderRecentRooms();
+
+            if (typeof Peer === 'undefined') {
+                updateNetBadge('error', 'P2P 组件未就绪');
+            } else {
+                updateNetBadge('online', 'P2P 星网就绪');
+            }
+
+            // Auto-fill and join if opened via ?room=XXXX invite link
+            const urlParams = new URLSearchParams(window.location.search);
+            const inviteCode = urlParams.get('room');
+            if (inviteCode && /^[A-Za-z0-9]{4}$/.test(inviteCode)) {
+                const cleanCode = inviteCode.toUpperCase();
+                document.getElementById('joinCodeInput').value = cleanCode;
+                showToast(`检测到邀请房间 ${cleanCode}，正在自动接入...`, 'info');
+                setTimeout(() => joinOnlineRoom(), 350);
+            }
         });
     </script>
 </body>
