@@ -1,6 +1,6 @@
 /* 自动生成，请勿手改 —— 运行 node scan.js 或双击「刷新游戏列表.bat」更新 */
 window.FISH_ARCADE_MANIFEST = {
-  "generatedAt": "2026-11-23T10:58:17.180Z",
+  "generatedAt": "2026-11-27T07:21:30.518Z",
   "games": [
     {
       "file": "code_artifact.html",
@@ -73,6 +73,12 @@ window.FISH_ARCADE_MANIFEST = {
       "title": "扫雷 · 经典三难度",
       "desc": "",
       "size": 42826
+    },
+    {
+      "file": "star_grid_tactics.html",
+      "title": "星际领地战 | Star Grid Tactics",
+      "desc": "",
+      "size": 82899
     },
     {
       "file": "starport_tactical_defense.html",

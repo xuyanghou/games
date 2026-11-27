@@ -223,4 +223,14 @@ window.FISH_ARCADE_GAMES = [
         tone: 'amber',
         scoreKey: null
     },
+    {
+        file: 'star_grid_tactics.html',
+        title: '星际领地战',
+        en: 'Star Grid Tactics',
+        icon: '🛰️',
+        desc: '',
+        tags: ['双人', '联机', '棋盘'],
+        tone: 'green',
+        scoreKey: null
+    },
 ];
