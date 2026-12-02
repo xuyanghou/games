@@ -1,6 +1,6 @@
 /* 自动生成，请勿手改 —— 运行 node scan.js 或双击「刷新游戏列表.bat」更新 */
 window.FISH_ARCADE_MANIFEST = {
-  "generatedAt": "2026-11-27T07:21:30.518Z",
+  "generatedAt": "2026-12-02T10:58:10.713Z",
   "games": [
     {
       "file": "code_artifact.html",
@@ -75,10 +75,16 @@ window.FISH_ARCADE_MANIFEST = {
       "size": 42826
     },
     {
+      "file": "spot_diff.html",
+      "title": "眼力极限找茬挑战",
+      "desc": "",
+      "size": 11727
+    },
+    {
       "file": "star_grid_tactics.html",
       "title": "星际领地战 | Star Grid Tactics",
       "desc": "",
-      "size": 82899
+      "size": 87049
     },
     {
       "file": "starport_tactical_defense.html",

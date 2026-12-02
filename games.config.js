@@ -233,4 +233,14 @@ window.FISH_ARCADE_GAMES = [
         tone: 'green',
         scoreKey: null
     },
+    {
+        file: 'spot_diff.html',
+        title: '眼力极限 · 找茬挑战',
+        en: 'Spot The Difference · Vision Test',
+        icon: '👁️',
+        desc: '在限时内从密集色块与几何图形中找出唯一略有不同的那一格：色差越来越细微，后期还会叠加旋转角度干扰，点错直接扣时。看看你的眼力能撑到第几关。',
+        tags: ['眼力', '反应', '限时'],
+        tone: 'cyan',
+        scoreKey: null
+    },
 ];

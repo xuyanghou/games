@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>眼力极限找茬挑战</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .hud {
+      width: 540px;
+      max-width: 92vw;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+
+    .hud-item {
+      flex: 1;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 14px;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .hud-item span {
+      display: block;
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 2px;
+    }
+
+    .hud-item strong {
+      font-size: 18px;
+      color: #38bdf8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #time-val.urgent {
+      color: #f87171;
+    }
+
+    #board-card {
+      width: 540px;
+      max-width: 92vw;
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+      transition: transform 0.08s ease, border-color 0.12s ease;
+    }
+
+    #board-card.wrong-shake {
+      border-color: #ef4444;
+      transform: translateX(-6px);
+    }
+
+    #grid {
+      display: grid;
+      gap: 10px;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+    }
+
+    .tile {
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: transform 0.08s ease, filter 0.12s ease;
+      outline: none;
+    }
+
+    .tile:hover {
+      filter: brightness(1.06);
+      transform: scale(1.02);
+    }
+
+    .tile:active {
+      transform: scale(0.96);
+    }
+
+    .shape {
+      width: 52%;
+      height: 52%;
+      transition: transform 0.12s ease;
+    }
+
+    #tip {
+      margin-top: 14px;
+      font-size: 14px;
+      color: #cbd5e1;
+      min-height: 22px;
+      text-align: center;
+    }
+
+    /* 突脸全屏层 */
+    #scare-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 99999;
+      cursor: none;
+    }
+
+    #scare-overlay img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      animation: heavyShake 0.07s infinite;
+    }
+
+    #fallback-text {
+      display: none;
+      color: #ff0000;
+      font-size: 18vw;
+      font-weight: 900;
+      animation: heavyShake 0.07s infinite;
+    }
+
+    @keyframes heavyShake {
+      0% { transform: translate(0, 0) scale(1.03); }
+      25% { transform: translate(-10px, 8px) scale(1.07); }
+      50% { transform: translate(10px, -8px) scale(1.04); }
+      75% { transform: translate(-8px, -10px) scale(1.08); }
+      100% { transform: translate(8px, 10px) scale(1.03); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <div class="hud-item">
+      <span>当前关卡</span>
+      <strong id="stage-val">第 1 关</strong>
+    </div>
+    <div class="hud-item">
+      <span>剩余时间</span>
+      <strong id="time-val">15.0s</strong>
+    </div>
+    <div class="hud-item">
+      <span>已找对</span>
+      <strong id="score-val">0 题</strong>
+    </div>
+  </div>
+
+  <div id="board-card">
+    <div id="grid"></div>
+  </div>
+
+  <div id="tip">找出与其他方块“略微不同”的那一个，点错扣 1.5 秒</div>
+
+  <!-- 突脸全屏层 -->
+  <div id="scare-overlay">
+    <img id="ghost-img" src="ghost.jpg" alt="" />
+    <div id="fallback-text">BOO!</div>
+  </div>
+
+  <!-- 外部音频 -->
+  <audio id="scream-audio" src="scream.wav" preload="auto"></audio>
+
+  <script>
+    // ================= 配置区域 =================
+    const SCARE_ON_STAGE = 5;   // 到第几关时触发突脸（建议 4~6 关）
+    const SHOW_DURATION = 3;    // 鬼脸持续时间（秒）
+    const INITIAL_TIME = 15.0;  // 初始时间（秒）
+    // ===========================================
+
+    const gridEl = document.getElementById("grid");
+    const boardCard = document.getElementById("board-card");
+    const stageVal = document.getElementById("stage-val");
+    const timeVal = document.getElementById("time-val");
+    const scoreVal = document.getElementById("score-val");
+    const tipEl = document.getElementById("tip");
+    const scareOverlay = document.getElementById("scare-overlay");
+    const ghostImg = document.getElementById("ghost-img");
+    const fallbackText = document.getElementById("fallback-text");
+    const screamAudio = document.getElementById("scream-audio");
+
+    let stage = 1;
+    let score = 0;
+    let timeLeft = INITIAL_TIME;
+    let timerId = null;
+    let audioUnlocked = false;
+    let scareTriggered = false;
+    let hideTimer = null;
+
+    ghostImg.addEventListener("error", () => {
+      ghostImg.style.display = "none";
+      fallbackText.style.display = "block";
+    });
+
+    function unlockAudioOnce() {
+      if (audioUnlocked) return;
+      screamAudio.play().then(() => {
+        screamAudio.pause();
+        screamAudio.currentTime = 0;
+        audioUnlocked = true;
+      }).catch(() => {});
+    }
+
+    function playFallbackScream(durationSec) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = "sawtooth";
+      osc2.type = "square";
+      osc1.frequency.setValueAtTime(980, ctx.currentTime);
+      osc1.frequency.exponentialRampToValueAtTime(1550, ctx.currentTime + 0.25);
+      osc1.frequency.exponentialRampToValueAtTime(820, ctx.currentTime + durationSec);
+
+      osc2.frequency.setValueAtTime(1250, ctx.currentTime);
+      osc2.frequency.linearRampToValueAtTime(1680, ctx.currentTime + durationSec);
+
+      gain.gain.setValueAtTime(0.95, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + durationSec);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc1.start();
+      osc2.start();
+      osc1.stop(ctx.currentTime + durationSec);
+      osc2.stop(ctx.currentTime + durationSec);
+    }
+
+    function stopTimer() {
+      clearInterval(timerId);
+      timerId = null;
+    }
+
+    function startTimer() {
+      stopTimer();
+      let last = performance.now();
+      timerId = setInterval(() => {
+        if (scareTriggered) return;
+        const now = performance.now();
+        const dt = (now - last) / 1000;
+        last = now;
+        timeLeft = Math.max(0, timeLeft - dt);
+        timeVal.textContent = `${timeLeft.toFixed(1)}s`;
+        timeVal.classList.toggle("urgent", timeLeft <= 4.0);
+
+        if (timeLeft <= 0) {
+          stopTimer();
+          tipEl.textContent = "时间到！点击任意色块重新开始本局";
+        }
+      }, 100);
+    }
+
+    function resetGame() {
+      clearTimeout(hideTimer);
+      stopTimer();
+      scareOverlay.style.display = "none";
+      screamAudio.pause();
+      screamAudio.currentTime = 0;
+      scareTriggered = false;
+      stage = 1;
+      score = 0;
+      timeLeft = INITIAL_TIME;
+      stageVal.textContent = "第 1 关";
+      scoreVal.textContent = "0 题";
+      timeVal.textContent = `${INITIAL_TIME.toFixed(1)}s`;
+      timeVal.classList.remove("urgent");
+      tipEl.textContent = "找出与其他方块“略微不同”的那一个，点错扣 1.5 秒";
+
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      renderStage();
+    }
+
+    function triggerScare() {
+      if (scareTriggered) return;
+      scareTriggered = true;
+      stopTimer();
+
+      scareOverlay.style.display = "flex";
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+
+      screamAudio.volume = 1.0;
+      screamAudio.play().catch(() => {
+        playFallbackScream(SHOW_DURATION);
+      });
+
+      hideTimer = setTimeout(resetGame, SHOW_DURATION * 1000);
+    }
+
+    function renderStage() {
+      const cols = stage <= 2 ? 3 : stage <= 4 ? 4 : 5;
+      const total = cols * cols;
+      const oddIndex = Math.floor(Math.random() * total);
+
+      stageVal.textContent = `第 ${stage} 关`;
+      gridEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+      gridEl.innerHTML = "";
+
+      // 随关卡推进缩小色差，让玩家越看越认真
+      const baseHue = Math.floor(Math.random() * 360);
+      const baseSat = 68;
+      const baseLight = 52;
+      const lightnessDelta = Math.max(4, 16 - stage * 2.2);
+      const oddLight = baseLight + (baseLight > 50 ? -lightnessDelta : lightnessDelta);
+
+      const useRotation = stage >= 3;
+      const baseAngle = Math.floor(Math.random() * 360);
+      const oddAngle = baseAngle + Math.max(12, 35 - stage * 4);
+
+      for (let i = 0; i < total; i++) {
+        const isOdd = i === oddIndex;
+        const btn = document.createElement("button");
+        btn.className = "tile";
+        const light = isOdd ? oddLight : baseLight;
+        btn.style.backgroundColor = `hsl(${baseHue}, ${baseSat}%, ${light}%)`;
+
+        if (useRotation) {
+          const marker = document.createElement("div");
+          marker.className = "shape";
+          marker.style.borderTop = "5px solid rgba(255, 255, 255, 0.85)";
+          marker.style.borderRight = "5px solid transparent";
+          marker.style.transform = `rotate(${isOdd ? oddAngle : baseAngle}deg)`;
+          btn.appendChild(marker);
+        }
+
+        btn.addEventListener("click", () => {
+          unlockAudioOnce();
+
+          if (scareTriggered) return;
+
+          if (timeLeft <= 0) {
+            resetGame();
+            startTimer();
+            return;
+          }
+
+          if (!timerId) {
+            startTimer();
+          }
+
+          if (isOdd) {
+            score++;
+            scoreVal.textContent = `${score} 题`;
+            timeLeft = Math.min(20, timeLeft + 1.2);
+            stage++;
+
+            // 到达设定的突脸关卡时直接触发
+            if (stage >= SCARE_ON_STAGE) {
+              triggerScare();
+              return;
+            }
+
+            tipEl.textContent = "找对了！继续盯紧微弱差异...";
+            renderStage();
+          } else {
+            timeLeft = Math.max(0, timeLeft - 1.5);
+            timeVal.textContent = `${timeLeft.toFixed(1)}s`;
+            boardCard.classList.add("wrong-shake");
+            setTimeout(() => boardCard.classList.remove("wrong-shake"), 140);
+            tipEl.textContent = "点错了！扣除 1.5 秒";
+          }
+        });
+
+        gridEl.appendChild(btn);
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        resetGame();
+      }
+    });
+
+    renderStage();
+  </script>
+</body>
+</html>
