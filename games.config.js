@@ -262,6 +262,6 @@ window.FISH_ARCADE_GAMES = [
     tags: ['动作', '格斗', '闯关'],
     tone: 'red',
     scoreKey: null
-}，
+}
 
 ];
