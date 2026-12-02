@@ -1,0 +1,2339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>狂扁小朋友 · Dad 'n Me 复刻</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#07090d;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif}
+  body{display:flex;align-items:center;justify-content:center}
+  #stage{position:relative;width:1280px;height:720px;border-radius:16px;overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.75)}
+  #cv{display:block;width:100%;height:100%;background:#8ec9e8;image-rendering:auto}
+
+  .screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 40%,rgba(18,10,30,.55),rgba(6,4,10,.86));
+    transition:opacity .3s ease;z-index:6}
+  .screen.hide{opacity:0;pointer-events:none}
+  .panel{text-align:center;color:#fff;padding:20px}
+  .logo{font-size:96px;font-weight:900;letter-spacing:6px;line-height:1;transform:rotate(-3deg);
+    color:#ffe14d;-webkit-text-stroke:5px #3b1d0c;
+    text-shadow:0 8px 0 #3b1d0c,0 16px 26px rgba(0,0,0,.5);margin-bottom:10px}
+  .logo span{color:#a06bff;-webkit-text-stroke:5px #2a1052}
+  .sub{font-size:20px;letter-spacing:6px;color:#9fd4ff;margin-bottom:26px}
+  .col{display:flex;gap:36px;justify-content:center;align-items:flex-start;text-align:left}
+  .keybox{font-size:15px;line-height:30px;color:#d7e2ee;background:rgba(255,255,255,.06);
+    border:2px solid rgba(255,255,255,.14);border-radius:14px;padding:16px 22px;min-width:330px}
+  .keybox h4{margin:0 0 8px;font-size:16px;color:#ffd43b;letter-spacing:2px}
+  .keybox b{color:#fff;background:#3a2a55;border-radius:6px;padding:1px 8px;margin:0 3px;font-weight:700}
+  .btn{font-size:24px;font-weight:900;letter-spacing:4px;padding:14px 56px;border:none;cursor:pointer;color:#fff;
+    border-radius:44px;background:linear-gradient(#ff9f43,#ef4a2c);box-shadow:0 7px 0 #a52a13;
+    transition:transform .08s,box-shadow .08s;margin-top:28px}
+  .btn:active{transform:translateY(6px);box-shadow:0 1px 0 #a52a13}
+  .btn2{font-size:16px;font-weight:800;letter-spacing:2px;padding:10px 26px;border:none;cursor:pointer;color:#e8eef6;
+    border-radius:30px;background:#33405a;box-shadow:0 5px 0 #1d2637;margin-left:14px}
+  .tip{font-size:14px;color:#8b98a8;margin-top:22px}
+  .big{font-size:64px;font-weight:900;color:#ffe14d;text-shadow:0 6px 0 rgba(0,0,0,.4)}
+  .stats{display:flex;gap:12px;justify-content:center;margin:20px 0 4px;flex-wrap:wrap}
+  .stat{background:rgba(255,255,255,.08);border-radius:12px;padding:10px 20px;min-width:100px}
+  .stat .k{font-size:12px;color:#9fb0c4;letter-spacing:1px}
+  .stat .v{font-size:26px;font-weight:900}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+
+  <div class="screen" id="titleScreen">
+    <div class="panel">
+      <div class="logo">狂扁<span>小朋友</span></div>
+      <div class="sub">DAD 'N ME · 2005 复刻</div>
+      <div class="col">
+        <div class="keybox">
+          <h4>操作</h4>
+          方向键　走路（连按两次 ← 或 → 冲刺）<br>
+          <b>A</b>轻拳　<b>S</b>重拳　<b>A+S</b>上勾拳<br>
+          走到小孩身边自动抓住，<b>←/→+A</b> 摔　<b>←/→+S</b> 扔<br>
+          靠近垃圾桶 / 煤气罐按 <b>A</b> 举起，再按 <b>A</b> 扔出
+        </div>
+        <div class="keybox">
+          <h4>连招</h4>
+          A×4 → S（头槌接后蹬）→ S（双手捶）＝ <b>4A3S</b><br>
+          双击方向 + <b>A</b>　冲刺压制<br>
+          双击方向 + <b>S</b>　风车拳（连按 S 可延长滞空）<br>
+          打倒之后可以继续踩，别放他起来
+        </div>
+      </div>
+      <button class="btn" id="startBtn">START</button>
+      <div class="tip">RAGE 条攒满自动爆气：天雷全场击飞，伤害提升（挨打会掉槽）</div>
+    </div>
+  </div>
+
+  <div class="screen hide" id="clearScreen">
+    <div class="panel">
+      <div class="sub" id="clearSub">STAGE CLEAR</div>
+      <div class="big" id="clearName">游乐场</div>
+      <button class="btn" id="nextBtn">继续</button>
+      <div class="tip">按 空格 / Enter 也可以继续</div>
+    </div>
+  </div>
+
+  <div class="screen hide" id="overScreen">
+    <div class="panel">
+      <div class="sub">GAME OVER</div>
+      <div class="big">被打倒了</div>
+      <div class="stats" id="overStats"></div>
+      <button class="btn" id="retryBtn">再来一次</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   基础
+   ============================================================ */
+const W = 1280, H = 720;
+const FLOOR_TOP = 466, FLOOR_BOT = 662;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const stageEl = document.getElementById('stage');
+const $title = document.getElementById('titleScreen');
+const $clear = document.getElementById('clearScreen');
+const $over = document.getElementById('overScreen');
+const $clearName = document.getElementById('clearName');
+const $clearSub = document.getElementById('clearSub');
+const $overStats = document.getElementById('overStats');
+
+let K = 1;
+function resize(){
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const s = Math.min(vw / W, vh / H) * 0.98;
+  stageEl.style.width = (W * s).toFixed(1) + 'px';
+  stageEl.style.height = (H * s).toFixed(1) + 'px';
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * s * dpr);
+  cv.height = Math.round(H * s * dpr);
+  K = cv.width / W;
+  stageEl.style.setProperty('--s', s);
+}
+window.addEventListener('resize', resize);
+
+const clamp = (v,a,b)=> v<a?a:(v>b?b:v);
+const rand = (a,b)=> a + Math.random()*(b-a);
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const lerp = (a,b,t)=> a + (b-a)*t;
+const nowMs = ()=> performance.now()/1000;
+
+function rr(x,y,w,h,r){
+  const rad = Math.min(r, Math.abs(w)/2, Math.abs(h)/2);
+  ctx.beginPath();
+  ctx.moveTo(x+rad, y);
+  ctx.arcTo(x+w, y, x+w, y+h, rad);
+  ctx.arcTo(x+w, y+h, x, y+h, rad);
+  ctx.arcTo(x, y+h, x, y, rad);
+  ctx.arcTo(x, y, x+w, y, rad);
+  ctx.closePath();
+  ctx.fill();
+}
+function circle(x,y,r){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); }
+function starShape(x,y,r,n,rot,fill){
+  ctx.beginPath();
+  for(let i=0;i<n*2;i++){
+    const a = rot + i*Math.PI/n, rad = i%2 ? r*0.45 : r;
+    ctx.lineTo(x + Math.cos(a)*rad, y + Math.sin(a)*rad);
+  }
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+}
+
+/* ============================================================
+   音效
+   ============================================================ */
+let AC = null;
+const SND = { muted:false };
+function ensureAudio(){
+  if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ AC = null; } }
+  if(AC && AC.state === 'suspended') AC.resume();
+}
+function tone(o){
+  if(SND.muted || !AC) return;
+  const t0 = AC.currentTime, d = o.d || 0.14;
+  const osc = AC.createOscillator(), g = AC.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(o.f, t0);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.f2 || o.f), t0 + d);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(o.vol || 0.2, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  osc.connect(g); g.connect(AC.destination);
+  osc.start(t0); osc.stop(t0 + d + 0.02);
+}
+function noise(dur, vol, cut){
+  if(SND.muted || !AC) return;
+  const t0 = AC.currentTime, sr = AC.sampleRate, len = Math.max(1, Math.floor(sr*dur));
+  const buf = AC.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 2);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const flt = AC.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = cut || 1200;
+  const g = AC.createGain(); g.gain.value = vol || 0.3;
+  src.connect(flt); flt.connect(g); g.connect(AC.destination);
+  src.start(t0);
+}
+const sfxHit     = ()=>{ noise(0.10,0.42,900); tone({f:280,f2:120,d:0.10,type:'square',vol:0.12}); };
+const sfxHeavy   = ()=>{ noise(0.16,0.55,700); tone({f:180,f2:70,d:0.18,type:'square',vol:0.16}); };
+const sfxWhoosh  = ()=> noise(0.06,0.10,600);
+const sfxGrab    = ()=> tone({f:420,f2:300,d:0.08,type:'triangle',vol:0.1});
+const sfxThrow   = ()=> tone({f:240,f2:520,d:0.12,type:'triangle',vol:0.12});
+const sfxJump    = ()=> tone({f:520,f2:300,d:0.14,type:'sine',vol:0.1});
+const sfxBoom    = ()=>{ noise(0.5,0.65,320); tone({f:110,f2:34,d:0.5,type:'sawtooth',vol:0.3}); };
+const sfxThunder = ()=>{ noise(0.7,0.5,520); tone({f:80,f2:28,d:0.7,type:'square',vol:0.24}); };
+const sfxHurt    = ()=> tone({f:300,f2:90,d:0.22,type:'sawtooth',vol:0.16});
+const sfxKid     = ()=> tone({f:760,f2:520,d:0.18,type:'triangle',vol:0.12});
+const sfxDead    = ()=>{ tone({f:160,f2:40,d:0.5,type:'sawtooth',vol:0.2}); noise(0.4,0.4,400); };
+const sfxGo      = ()=> tone({f:620,f2:980,d:0.16,type:'square',vol:0.14});
+
+/* ============================================================
+   输入
+   ============================================================ */
+const keys = Object.create(null);
+const P = {
+  x:160, y:596, z:0, vx:0, vz:0, facing:1,
+  hp:140, maxHp:140, rage:0, rageT:0,
+  st:'idle', atk:null, atkT:0, buf:null, multiT:0,
+  hurtT:0, invuln:0, downT:0, dead:false,
+  dashT:0, lastDir:{'-1':-9,'1':-9},
+  grabE:null, holding:null, grabCd:0,
+  combo:0, comboT:0, comboPopT:0, anim:'idle'
+};
+
+function onPress(code){
+  if(G.mode === 'title'){
+    if(code === 'Enter' || code === 'Space') startGame();
+    return;
+  }
+  if(G.mode === 'clear'){
+    if(code === 'Enter' || code === 'Space') nextStage();
+    return;
+  }
+  if(G.mode === 'over'){
+    if(code === 'Enter' || code === 'Space') retry();
+    return;
+  }
+  if(code === 'ArrowLeft' || code === 'ArrowRight'){
+    const d = code === 'ArrowLeft' ? -1 : 1;
+    const t = nowMs();
+    if(t - P.lastDir[d] < 0.26){ P.dashT = 0.42; }
+    P.lastDir[d] = t;
+    return;
+  }
+  if(code === 'KeyA' || code === 'KeyJ'){ press('A'); return; }
+  if(code === 'KeyS' || code === 'KeyK'){ press('S'); return; }
+}
+
+let lastAT = -9, lastST = -9;
+
+function press(kind){
+  if(P.dead || G.mode !== 'play') return;
+  if(P.st === 'hurt' || P.st === 'down') return;
+  const t = nowMs();
+
+  // 抓取状态
+  if(P.st === 'grab'){
+    if(kind === 'A') grabHit();
+    else throwHold();
+    return;
+  }
+  // 举着道具
+  if(P.holding){
+    if(kind === 'A') throwProp(); else dropProp();
+    return;
+  }
+  // 攻击中：缓存输入，用于连段
+  if(P.st === 'attack'){
+    P.buf = {k:kind, life:0.30};
+    return;
+  }
+  // 同时按下 = 上勾拳
+  const simA = (t - lastST) < 0.14;
+  const simS = (t - lastAT) < 0.14;
+  if(kind === 'A') lastAT = t; else lastST = t;
+  if((kind === 'A' && simA) || (kind === 'S' && simS)){
+    startMove('upper'); return;
+  }
+  // 拾取道具
+  if(kind === 'A' && tryPick()) return;
+  // 冲刺派生
+  if(P.dashT > 0){
+    startMove(kind === 'A' ? 'dashA' : 'spin');
+    return;
+  }
+  startMove(kind === 'A' ? 'jab1' : 'hook');
+}
+
+const CODE_MAP = { Numpad2:'ArrowDown', Numpad4:'ArrowLeft', Numpad6:'ArrowRight', Numpad8:'ArrowUp' };
+function normCode(e){ return CODE_MAP[e.code] || e.code; }
+
+window.addEventListener('keydown', e=>{
+  const c = normCode(e);
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyA','KeyS','KeyJ','KeyK','Enter'].indexOf(c) >= 0) e.preventDefault();
+  if(!keys[c]) onPress(c);
+  keys[c] = true;
+});
+window.addEventListener('keyup', e=>{ keys[normCode(e)] = false; });
+
+/* ============================================================
+   招式表
+   ============================================================ */
+const MOVES = {
+  jab1:{dur:0.26,act:[0.06,0.12],reach:86,dmg:8,kb:90,chain:{A:'jab2',S:'hook'},cancel:0.12,anim:'jab'},
+  jab2:{dur:0.24,act:[0.05,0.11],reach:86,dmg:8,kb:90,chain:{A:'jab3',S:'hook'},cancel:0.11,anim:'jab2'},
+  jab3:{dur:0.26,act:[0.06,0.12],reach:90,dmg:10,kb:110,chain:{A:'head',S:'hook'},cancel:0.12,anim:'jab'},
+  head:{dur:0.40,act:[0.13,0.20],reach:76,dmg:15,kb:170,chain:{S:'kick'},cancel:0.26,anim:'head'},
+  kick:{dur:0.34,act:[0.09,0.15],reach:104,dmg:17,kb:60,launch:true,chain:{S:'smash'},cancel:0.22,anim:'kick'},
+  smash:{dur:0.46,act:[0.15,0.24],reach:104,dmg:28,kb:280,knock:true,anim:'smash'},
+  hook:{dur:0.34,act:[0.09,0.15],reach:94,dmg:17,kb:190,chain:{S:'slam'},cancel:0.20,anim:'hook'},
+  slam:{dur:0.46,act:[0.15,0.24],reach:96,dmg:24,kb:260,knock:true,anim:'slam'},
+  upper:{dur:0.40,act:[0.08,0.14],reach:84,dmg:18,kb:40,launch:true,anim:'upper'},
+  dashA:{dur:0.40,act:[0.07,0.26],reach:96,dmg:18,kb:260,knock:true,anim:'dashA'},
+  spin:{dur:0.95,act:[0.10,0.82],reach:118,dmg:9,kb:120,multi:0.15,anim:'spin'}
+};
+
+function startMove(name){
+  P.st = 'attack';
+  P.atk = name;
+  P.atkT = 0;
+  P.hitDone = false;
+  P.multiT = 0;
+  P.buf = null;
+  P.anim = MOVES[name].anim;
+  if(MOVES[name].anim !== 'spin') sfxWhoosh();
+}
+
+/* ============================================================
+   关卡数据
+   ============================================================ */
+const STAGES = [
+  {
+    name:'沙滩', bg:'beach', len:1800,
+    props:[{type:'trash', x:420, y:600},{type:'ball', x:1240, y:596}],
+    enc:[{x:520, spawns:['kid','kid','kid']}]
+  },
+  {
+    name:'游乐场', bg:'park', len:2800,
+    props:[{type:'gascan', x:1180, y:546},{type:'gascan', x:1226, y:600},{type:'trash', x:760, y:600},{type:'trash', x:2060, y:610}],
+    enc:[{x:700, spawns:['kid','kid']},{x:1660, spawns:['wilbur','kid','kid']}]
+  },
+  {
+    name:'弄堂', bg:'alley', len:2400,
+    props:[{type:'ball', x:960, y:600},{type:'trash', x:1980, y:604}],
+    enc:[{x:820, spawns:['helmet','helmet']},{x:1620, spawns:['kid','helmet']}]
+  },
+  {
+    name:'汽修厂', bg:'garage', len:2100,
+    props:[{type:'gascan', x:780, y:552},{type:'gascan', x:834, y:600}],
+    enc:[{x:980, spawns:['boss']}]
+  }
+];
+
+const G = {
+  mode:'title',
+  stageIdx:0, stage:STAGES[0], camX:0,
+  enemies:[], props:[], fx:[], floats:[],
+  hitstop:0, shake:0, flash:0,
+  score:0, time:0, kills:0,
+  focus:null, banner:null, bannerT:0,
+  hudHp:140, hudEhp:0, hudEhpId:null,
+  encounterLock:null
+};
+
+/* ============================================================
+   角色生成
+   ============================================================ */
+const ENEMY_DEF = {
+  kid:    {hp:34,  spd:110, dmg:0,  reach:0,   h:96,  name:'KID'},
+  helmet: {hp:70,  spd:110, dmg:11, reach:112, h:100, name:'RONALD'},
+  wilbur: {hp:220, spd:78,  dmg:14, reach:118, h:150, name:'WILBUR'},
+  boss:   {hp:260, spd:92,  dmg:15, reach:120, h:146, name:'SUNCHIPS'}
+};
+
+let _enemySeq = 0;
+function makeEnemy(type, x, y){
+  const d = ENEMY_DEF[type];
+  const e = {
+    id: ++_enemySeq, type, x, y, z:0, vz:0, vx:0, facing:-1,
+    hp:d.hp, maxHp:d.hp, spd:d.spd, name:d.name,
+    st:'idle', t:0, hurtT:0, atkCd: rand(0.3,1.2), windup:0,
+    reach:d.reach, dmg:d.dmg, h:d.h,
+    color: pick(['#f7a8c4','#a8e6a1','#ffd08a','#c8b6ff','#9adbe8']),
+    wob: rand(0, 6.28), zoom: (type === 'wilbur' || type === 'boss') ? 1 : 1
+  };
+  return e;
+}
+
+function spawnEncounter(enc){
+  G.encounterLock = {x:enc.x, minX: enc.x - 560, maxX: enc.x + 640};
+  enc.done = false;
+  enc.spawned = true;
+  const ox = [140, 260, 380, 200, 320];
+  enc.spawns.forEach((type, i)=>{
+    const x = enc.x + ox[i % ox.length];
+    const y = FLOOR_TOP + 40 + ((i*2) % 4) * 34;
+    G.enemies.push(makeEnemy(type, x, y));
+  });
+  G.banner = 'GO!'; G.bannerT = 1.1;
+  sfxGo();
+}
+
+/* ============================================================
+   道具
+   ============================================================ */
+function makeProp(type, x, y){
+  return { type, x, y, z:0, vz:0, vx:0, held:false, flying:false, bounce:0 };
+}
+function tryPick(){
+  if(P.holding) return false;
+  for(const pr of G.props){
+    if(pr.held) continue;
+    const dx = (pr.x - P.x) * P.facing, dy = Math.abs(pr.y - P.y);
+    if(dx > -40 && dx < 78 && dy < 42){
+      P.holding = pr; pr.held = true; sfxGrab();
+      return true;
+    }
+  }
+  return false;
+}
+function throwProp(){
+  const pr = P.holding;
+  if(!pr) return;
+  pr.held = false; pr.flying = true;
+  pr.x = P.x + P.facing*48; pr.y = P.y;
+  pr.vx = P.facing * 560; pr.vz = 260; pr.z = 60;
+  P.holding = null;
+  sfxThrow();
+}
+function dropProp(){
+  const pr = P.holding;
+  if(!pr) return;
+  pr.held = false; pr.x = P.x + P.facing*40; pr.y = P.y; pr.z = 0;
+  P.holding = null;
+}
+
+/* ============================================================
+   战斗
+   ============================================================ */
+function blendDamage(base){
+  return Math.round(base * (P.rageT > 0 ? 1.55 : 1));
+}
+
+function playerAttackHits(m){
+  let any = false;
+  for(const e of G.enemies){
+    if(e.st === 'dead' || e.st === 'dying' || e.st === 'grabbed' || e.st === 'thrown') continue;
+    const dx = (e.x - P.x) * P.facing;
+    const dy = Math.abs(e.y - P.y);
+    if(dx > -26 && dx < m.reach && dy < 62){
+      connectHit(e, m);
+      any = true;
+    }
+  }
+  if(!any && !m.multi) { /* 空挥 */ }
+}
+
+function connectHit(e, m){
+  const dmg = blendDamage(m.dmg);
+  e.hp -= dmg;
+  e.st = 'hurt'; e.t = 0; e.hurtT = 0.26; e.vx = P.facing * m.kb;
+  e.facing = -P.facing;
+  e.windup = -0.85;      // 挨打后有一段硬直，别让它马上反手
+
+  if(e.hp <= 0){
+    e.st = 'dying'; e.t = 0;
+  } else if(m.launch || m.knock){
+    if(m.launch){ e.st = 'air'; e.vz = 560; e.vx = P.facing * 110; e.z = 0; }
+    else { e.st = 'down'; e.t = 0; e.vx = P.facing * 240; }
+  }
+
+  G.hitstop = m.launch ? 0.055 : 0.04;
+  G.shake = Math.min(14, G.shake + 5);
+  G.score += dmg;
+  G.kills = G.kills; // 击杀单独统计
+
+  P.combo++; P.comboT = 1.5; P.comboPopT = 0.18;
+  addRage(m.dmg * 0.9);
+  addFx('spark', e.x, e.y - 60, P.facing);
+  addFx('star', e.x, e.y - 60, P.facing);
+  addFloat(e.x, e.y - 120, '-' + dmg, '#ffe14d', 24);
+  if(m.dmg >= 15) sfxHeavy(); else sfxHit();
+  if(e.type === 'kid' && Math.random() < 0.7) sfxKid();
+  G.focus = e;
+}
+
+function addRage(v){
+  if(P.rageT > 0) return;
+  P.rage = Math.min(100, P.rage + v);
+  if(P.rage >= 100) triggerRage();
+}
+
+function triggerRage(){
+  P.rage = 100;
+  P.rageT = 9.0;
+  G.flash = 0.35;
+  G.shake = 18;
+  sfxThunder();
+  addFx('bolt', P.x, P.y - 200, 1);
+  for(const e of G.enemies){
+    if(e.st === 'dead' || e.st === 'dying') continue;
+    e.hp -= 12;
+    if(e.hp <= 0){ e.st = 'dying'; e.t = 0; }
+    else { e.st = 'air'; e.vz = 420; e.vx = rand(-60,60); e.z = e.z || 0; }
+  }
+  addFloat(P.x, P.y - 210, 'RAGE!', '#b57bff', 46);
+}
+
+function hitPlayer(dmg, fromX){
+  if(P.invuln > 0 || P.dead || G.mode !== 'play') return;
+  P.hp -= dmg;
+  P.invuln = 0.6;
+  P.st = 'hurt'; P.hurtT = 0.32;
+  P.atk = null; P.buf = null;
+  P.vx = (P.x < fromX ? -1 : 1) * 140;
+  P.rage = Math.max(0, P.rage - 26);
+  if(P.rageT > 0 && P.rage <= 0) P.rageT = 0;
+  G.shake = 10; G.hitstop = 0.05;
+  sfxHurt();
+  addFx('spark', P.x, P.y - 70, -1);
+  addFloat(P.x, P.y - 130, '-' + dmg, '#ff6b6b', 24);
+  if(P.hp <= 0){
+    P.hp = 0; P.dead = true; P.st = 'dead';
+    sfxDead(); G.shake = 20;
+    addFx('boom', P.x, P.y - 60, 1);
+    setTimeout(()=> gameOver(), 900);
+  }
+}
+
+/* ============================================================
+   更新：玩家
+   ============================================================ */
+function updatePlayer(dt){
+  if(P.dead){ P.st = 'dead'; return; }
+
+  if(P.invuln > 0) P.invuln -= dt;
+  if(P.comboT > 0){ P.comboT -= dt; if(P.comboT <= 0) P.combo = 0; }
+  if(P.comboPopT > 0) P.comboPopT = Math.max(0, P.comboPopT - dt);
+  if(P.rageT > 0){
+    P.rageT -= dt;
+    P.rage = Math.max(0, 100 * (P.rageT / 9));
+    if(P.rageT <= 0) P.rage = 0;
+  }
+  if(P.dashT > 0) P.dashT -= dt;
+  if(P.grabCd > 0) P.grabCd -= dt;
+
+  // 位移缓冲
+  P.x += P.vx * dt;
+  P.vx *= Math.pow(0.02, dt);
+  if(Math.abs(P.vx) < 4) P.vx = 0;
+
+  if(P.st === 'hurt'){
+    P.hurtT -= dt;
+    if(P.hurtT <= 0) { P.st = 'idle'; P.anim = 'idle'; }
+    clampPlayerX();
+    return;
+  }
+  if(P.st === 'down'){
+    P.downT -= dt;
+    if(P.downT <= 0){ P.st = 'idle'; P.invuln = 0.5; }
+    return;
+  }
+  if(P.st === 'attack'){ updateAttack(dt); clampPlayerX(); return; }
+  if(P.st === 'grab'){ updateGrab(dt); clampPlayerX(); return; }
+
+  // 抓取判定（走近自动抓）
+  if(!P.holding){
+    const target = nearestGrabbable();
+    if(target){ startGrab(target); return; }
+  }
+
+  // 自由移动
+  const spdBase = P.holding ? 120 : 205;
+  let spd = spdBase * (P.dashT > 0 ? 1.72 : 1) * (P.rageT > 0 ? 1.12 : 1);
+  let dx = 0, dy = 0;
+  if(keys.ArrowLeft || keys.KeyH) dx -= 1;
+  if(keys.ArrowRight || keys.KeyL) dx += 1;
+  if(keys.ArrowUp) dy -= 1;
+  if(keys.ArrowDown) dy += 1;
+  if(dx !== 0 && dy !== 0){ dx *= 0.72; dy *= 0.72; }
+
+  P.x += dx * spd * dt;
+  P.y += dy * spd * dt * 0.62;
+
+  if(dx !== 0) P.facing = dx > 0 ? 1 : -1;
+  P.anim = (dx || dy) ? (P.dashT > 0 ? 'run' : 'walk') : 'idle';
+  if((dx || dy) && Math.random() < dt*6) addFx('dust', P.x, P.y, 1);
+
+  P.y = clamp(P.y, FLOOR_TOP + 6, FLOOR_BOT);
+  clampPlayerX();
+  separate();
+}
+
+function clampPlayerX(){
+  const s = G.stage;
+  let lo = 30, hi = s.len - 30;
+  if(G.encounterLock){ lo = Math.max(lo, G.encounterLock.minX); hi = Math.min(hi, G.encounterLock.maxX); }
+  P.x = clamp(P.x, lo, hi);
+}
+
+function nearestGrabbable(){
+  if(P.grabCd > 0) return null;
+  for(const e of G.enemies){
+    if(e.st === 'dead' || e.st === 'dying' || e.st === 'grabbed' || e.st === 'thrown' || e.st === 'air') continue;
+    if(e.type === 'wilbur' || e.type === 'boss') continue;
+    const dx = (e.x - P.x) * P.facing;
+    if(dx > 6 && dx < 62 && Math.abs(e.y - P.y) < 34) return e;
+  }
+  return null;
+}
+
+function startGrab(e){
+  P.st = 'grab'; P.grabE = e;
+  e.st = 'grabbed';
+  e.grabT = 0;
+  P.anim = 'grab';
+  sfxGrab();
+}
+
+function updateGrab(dt){
+  const e = P.grabE;
+  if(!e || e.st !== 'grabbed'){ P.st = 'idle'; P.grabE = null; return; }
+  e.x = P.x + P.facing * 46;
+  e.y = P.y;
+  e.facing = -P.facing;
+  e.grabT = (e.grabT || 0) + dt;
+  if(e.grabT > 1.6){ releaseGrab(false); return; }
+  let dx = 0;
+  if(keys.ArrowLeft) dx -= 1;
+  if(keys.ArrowRight) dx += 1;
+  if(dx) P.facing = dx > 0 ? 1 : -1;
+  P.x += dx * 70 * dt;
+  clampPlayerX();
+}
+
+function grabHit(){
+  const e = P.grabE;
+  if(!e) return;
+  const dmg = blendDamage(9);
+  e.hp -= dmg;
+  G.score += dmg; P.combo++; P.comboT = 1.5;
+  G.shake = 5; G.hitstop = 0.03;
+  addFloat(e.x, e.y - 120, '-' + dmg, '#ffe14d', 20);
+  addFx('spark', e.x, e.y - 70, P.facing);
+  sfxHit();
+  if(e.hp <= 0){ releaseGrab(true); e.st = 'dying'; e.t = 0; }
+}
+
+function throwHold(){
+  const e = P.grabE;
+  if(!e) return;
+  e.st = 'thrown';
+  e.z = 60; e.vz = 300; e.vx = P.facing * 420;
+  e.y = P.y; e.x = P.x + P.facing*40;
+  P.grabE = null; P.st = 'idle';
+  sfxThrow();
+}
+
+function releaseGrab(dead){
+  const e = P.grabE;
+  if(e && e.st === 'grabbed'){ e.st = dead ? 'dying' : 'chase'; e.t = 0; }
+  P.grabE = null;
+  P.grabCd = 0.85;
+  if(P.st === 'grab') P.st = 'idle';
+}
+
+function updateAttack(dt){
+  const m = MOVES[P.atk];
+  if(!m){ P.st = 'idle'; return; }
+  P.atkT += dt;
+
+  if(P.buf){
+    P.buf.life -= dt;
+    if(P.atkT >= m.cancel && m.chain && m.chain[P.buf.k]){
+      const nx = m.chain[P.buf.k];
+      startMove(nx);
+      return;
+    }
+    if(P.buf.life <= 0) P.buf = null;
+  }
+
+  if(P.atkT >= m.act[0] && P.atkT <= m.act[1]){
+    if(m.multi){
+      if(P.multiT <= 0){ playerAttackHits(m); P.multiT = m.multi; }
+    } else if(!P.hitDone){
+      P.hitDone = true;
+      playerAttackHits(m);
+    }
+  }
+  if(P.multiT > 0) P.multiT -= dt;
+
+  if(P.atk === 'spin'){
+    P.x += P.facing * 150 * dt;
+  } else if(P.atk === 'dashA' && P.atkT < 0.22){
+    P.x += P.facing * 240 * dt;
+  } else if(P.atk === 'kick'){
+    P.x += P.facing * 80 * dt;
+  }
+
+  if(P.atkT >= m.dur){
+    P.st = 'idle'; P.atk = null; P.anim = 'idle';
+  }
+  P.y = clamp(P.y, FLOOR_TOP + 6, FLOOR_BOT);
+}
+
+function separate(){
+  const all = G.enemies.filter(e=> e.st !== 'dead' && e.st !== 'dying' && e.st !== 'thrown' && e.st !== 'air');
+  for(const e of all){
+    const dy = Math.abs(e.y - P.y);
+    if(dy > 26) continue;
+    const dx = e.x - P.x;
+    const minD = 44;
+    if(Math.abs(dx) < minD){
+      const push = (minD - Math.abs(dx)) * 0.5;
+      e.x += (dx >= 0 ? push : -push) * 0.9;
+      P.x -= (dx >= 0 ? push : -push) * 0.1;
+    }
+  }
+}
+
+/* ============================================================
+   更新：敌人
+   ============================================================ */
+function updateEnemies(dt){
+  for(const e of G.enemies){
+    e.t += dt;
+    if(e.wob !== undefined) e.wob += dt * 3;
+
+    if(e.st === 'dead') continue;
+
+    if(e.st === 'dying'){
+      e.hitFlashT = (e.hitFlashT || 0) + dt;
+      if(e.t > 0.35 && !e.exploded){
+        e.exploded = true;
+        addFx('boom', e.x, e.y - 50, 1);
+        sfxBoom();
+        G.kills++;
+        // 波及附近敌人
+        for(const o of G.enemies){
+          if(o === e || o.st === 'dead' || o.st === 'dying') continue;
+          if(Math.abs(o.x - e.x) < 110 && Math.abs(o.y - e.y) < 70){
+            o.hp -= 14;
+            o.st = 'hurt'; o.t = 0; o.hurtT = 0.3;
+            if(o.hp <= 0){ o.st = 'dying'; o.t = 0; }
+          }
+        }
+      }
+      if(e.t > 0.75) e.st = 'dead';
+      continue;
+    }
+
+    if(e.st === 'grabbed') continue;
+
+    if(e.st === 'thrown'){
+      e.x += e.vx * dt;
+      e.z += e.vz * dt; e.vz -= 900 * dt;
+      if(e.z <= 0){
+        e.z = 0; e.vx = 0;
+        e.st = 'down'; e.t = 0;
+        e.hp -= 10;
+        addFx('dust', e.x, e.y, 1);
+        if(e.hp <= 0){ e.st = 'dying'; e.t = 0; }
+        // 砸到别人
+        for(const o of G.enemies){
+          if(o === e || o.st === 'dead' || o.st === 'dying') continue;
+          if(Math.abs(o.x - e.x) < 90 && Math.abs(o.y - e.y) < 60){
+            o.hp -= 16; o.st = 'down'; o.t = 0;
+            if(o.hp <= 0){ o.st = 'dying'; o.t = 0; }
+          }
+        }
+      }
+      continue;
+    }
+
+    if(e.st === 'air'){
+      e.x += e.vx * dt;
+      e.z += e.vz * dt; e.vz -= 880 * dt;
+      if(e.z <= 0){
+        e.z = 0; e.vx = 0;
+        e.st = 'down'; e.t = 0;
+        addFx('dust', e.x, e.y, 1);
+        if(e.hp <= 0){ e.st = 'dying'; e.t = 0; }
+      }
+      continue;
+    }
+
+    if(e.st === 'hurt'){
+      e.x += e.vx * dt; e.vx *= Math.pow(0.05, dt);
+      if(e.t > e.hurtT){ e.st = 'chase'; e.t = 0; }
+      if(e.hp <= 0){ e.st = 'dying'; e.t = 0; }
+      continue;
+    }
+
+    if(e.st === 'down'){
+      e.vx *= Math.pow(0.02, dt);
+      e.x += e.vx * dt;
+      if(e.t > 1.0){ e.st = 'getup'; e.t = 0; }
+      continue;
+    }
+
+    if(e.st === 'getup'){
+      if(e.t > 0.32){ e.st = 'chase'; e.t = 0; e.inv = 0.3; }
+      continue;
+    }
+    if(e.inv > 0) e.inv -= dt;
+
+    // ---- 追击/攻击 ----
+    const dx = P.x - e.x, dy = Math.abs(P.y - e.y);
+    e.facing = dx >= 0 ? 1 : -1;
+
+    if(e.st === 'windup'){
+      if(e.t > (e.windupDur || 0.5)){
+        e.st = 'attack'; e.t = 0; e.hitDone = false;
+        e.vx = e.type === 'helmet' ? e.facing * 380 : 0;
+      }
+      continue;
+    }
+
+    if(e.st === 'attack'){
+      if(e.type === 'helmet'){
+        e.x += e.vx * dt;
+        if(!e.hitDone && Math.abs(P.x - e.x) < 66 && dy < 52){ e.hitDone = true; hitPlayer(e.dmg, e.x); }
+        if(e.t > 0.42){ e.st = 'chase'; e.t = 0; e.vx = 0; e.windup = -1.6; }
+      } else {
+        if(!e.hitDone && e.t > 0.10){
+          e.hitDone = true;
+          if(Math.abs(P.x - e.x) < e.reach && dy < 56) hitPlayer(e.dmg, e.x);
+        }
+        if(e.t > 0.34){ e.st = 'chase'; e.t = 0; e.windup = -0.9; }
+      }
+      continue;
+    }
+
+    // idle / chase
+    if(e.type === 'boss'){
+      // 远程开枪 + 冲撞
+      e.atkCd -= dt;
+      {
+        if(e.atkCd <= 0 && dy < 40 && Math.abs(dx) > 130 && Math.abs(dx) < 560){
+          // 开枪
+          e.atkCd = 2.2;
+          G.props.push({ bullet:true, x:e.x + e.facing*52, y:e.y, z:62, vx:e.facing*520, vz:0, life:1.1 });
+          sfxThrow();
+          continue;
+        }
+        if(e.atkCd <= 0 && Math.abs(dx) < 360 && Math.abs(dx) > 120){
+          e.atkCd = 2.8;
+          e.st = 'windup'; e.t = 0; e.windupDur = 0.45;
+          continue;
+        }
+      }
+    }
+
+    if(e.type === 'helmet' && Math.abs(dx) < 260 && Math.abs(dx) > 90 && dy < 40){
+      e.windupCd = (e.windupCd || 0) - dt;
+      if(e.windupCd <= 0){
+        e.windupCd = 2.2;
+        e.st = 'windup'; e.t = 0; e.windupDur = 0.42;
+        continue;
+      }
+    }
+
+    if(e.type === 'kid'){
+      // 普通小孩：见人就跑，跑急了会摔倒（给玩家留下出拳机会）
+      e.dirT = (e.dirT || 0) - dt;
+      if(e.dirT <= 0){ e.dirT = rand(0.8, 2.0); e.dir = pick([-1,1]); }
+      if(e.tripT > 0){ e.tripT -= dt; }
+      const fleeing = Math.abs(dx) < 150;
+      if(fleeing && e.tripT <= 0 && Math.random() < dt * 3.2){
+        e.tripT = rand(0.35, 0.7);
+        addFx('dust', e.x, e.y, 1);
+      }
+      const sp = e.spd * (fleeing ? 1.0 : 0.55);
+      if(e.tripT > 0){
+        /* 摔了一跤，站着挨打 */
+      } else if(fleeing){
+        e.x -= Math.sign(dx || 1) * sp * dt;
+      } else if(e.dir){
+        e.x += e.dir * sp * dt;
+      }
+      e.y = lerp(e.y, clamp(P.y, FLOOR_TOP + 20, FLOOR_BOT - 10), Math.min(1, dt * 3));
+      e.st = 'idle';
+      continue;
+    }
+
+    // 近身攻击（带前摇）
+    if(Math.abs(dx) < e.reach * 0.85 && dy < 40){
+      e.windup = (e.windup || 0) + dt;
+      if(e.windup >= 0.55){
+        e.windup = 0;
+        e.st = 'attack'; e.t = 0; e.hitDone = false;
+      }
+    } else {
+      e.windup = 0;
+      e.st = 'chase';
+      if(Math.abs(dx) > 30) e.x += Math.sign(dx) * e.spd * dt;
+      if(dy > 12) e.y += Math.sign(P.y - e.y) * e.spd * dt * 0.5;
+    }
+  }
+
+  // 边界收束：小孩会被逼到场景边角（不然追不上）
+  for(const e of G.enemies){
+    if(e.st === 'grabbed' || e.st === 'thrown' || e.st === 'air' || e.st === 'dead') continue;
+    let lo = 40, hi = G.stage.len - 40;
+    if(G.encounterLock){ lo = Math.max(lo, G.encounterLock.minX + 10); hi = Math.min(hi, G.encounterLock.maxX - 20); }
+    e.x = clamp(e.x, lo, hi);
+    e.y = clamp(e.y, FLOOR_TOP + 10, FLOOR_BOT);
+  }
+
+  // 敌人之间互相挤开（别叠成一坨）
+  for(let i=0;i<G.enemies.length;i++){
+    const a = G.enemies[i];
+    if(a.st === 'dead') continue;
+    for(let j=i+1;j<G.enemies.length;j++){
+      const b = G.enemies[j];
+      if(b.st === 'dead') continue;
+      if(Math.abs(a.y - b.y) > 24) continue;
+      const d = b.x - a.x;
+      const minD = 46;
+      if(Math.abs(d) < minD){
+        const push = (minD - Math.abs(d)) * 0.5;
+        const dir = d >= 0 ? 1 : -1;
+        if(a.st !== 'grabbed' && a.st !== 'thrown' && a.st !== 'air') a.x -= dir * push;
+        if(b.st !== 'grabbed' && b.st !== 'thrown' && b.st !== 'air') b.x += dir * push;
+      }
+    }
+  }
+
+  G.enemies = G.enemies.filter(e => e.st !== 'dead');
+}
+
+/* ============================================================
+   更新：道具 / 子弹 / 特效
+   ============================================================ */
+function updateProps(dt){
+  for(const pr of G.props){
+    if(pr.held) continue;
+    if(pr.bullet){
+      pr.life -= dt;
+      pr.x += pr.vx * dt;
+      if(pr.life <= 0 || pr.x < 20 || pr.x > G.stage.len - 20){ pr.dead = true; continue; }
+      if(Math.abs(P.x - pr.x) < 40 && Math.abs(P.y - pr.y) < 46){
+        hitPlayer(10, pr.x); pr.dead = true;
+      }
+      continue;
+    }
+    if(pr.flying){
+      pr.x += pr.vx * dt;
+      pr.z += pr.vz * dt; pr.vz -= 800 * dt;
+      // 命中敌人
+      for(const e of G.enemies){
+        if(e.st === 'dead' || e.st === 'dying' || e.st === 'grabbed') continue;
+        if(Math.abs(e.x - pr.x) < 56 && Math.abs(e.y - pr.y) < 50 && pr.z < 150){
+          const dmg = pr.type === 'gascan' ? 46 : 24;
+          e.hp -= dmg; e.st = 'hurt'; e.t = 0; e.hurtT = 0.3;
+          if(e.hp <= 0){ e.st = 'dying'; e.t = 0; }
+          G.score += dmg;
+          addFloat(e.x, e.y - 110, '-' + dmg, '#ffe14d', 22);
+          if(pr.type === 'gascan'){ explode(pr.x, pr.y); pr.dead = true; }
+          else { pr.flying = false; pr.vx = 0; pr.z = 0; pr.bounce = 1; }
+          break;
+        }
+      }
+      if(pr.z <= 0){
+        pr.z = 0; pr.vz = 0;
+        if(pr.type === 'gascan'){ explode(pr.x, pr.y); pr.dead = true; }
+        else if(pr.bounce > 0){ pr.bounce = 0; pr.vz = 200; pr.vx *= 0.5; }
+        else { pr.flying = false; pr.vx = 0; }
+      }
+    }
+  }
+  G.props = G.props.filter(p => !p.dead);
+}
+
+function explode(x, y){
+  G.shake = 16; G.flash = 0.25;
+  sfxBoom();
+  addFx('boom', x, y, 1);
+  addFx('fire', x, y, 1);
+  for(const e of G.enemies){
+    if(e.st === 'dead' || e.st === 'dying') continue;
+    const d = Math.hypot(e.x - x, (e.y - y) * 1.4);
+    if(d < 150){
+      e.hp -= 40; e.st = 'air'; e.vz = 460; e.vx = (e.x > x ? 1 : -1) * 140; e.z = 0;
+      if(e.hp <= 0){ e.st = 'dying'; e.t = 0; }
+    }
+  }
+  if(Math.hypot(P.x - x, (P.y - y)*1.4) < 130) hitPlayer(14, x);
+}
+
+function addFx(kind, x, y, dir){
+  G.fx.push({kind, x, y, dir, t:0, life: kind==='boom'?0.45:(kind==='bolt'?0.5:0.28),
+    seed: Math.random()});
+}
+function addFloat(x,y,text,color,size){
+  G.floats.push({x,y,text,color,size,t:0,life:0.9});
+}
+function updateFx(dt){
+  for(const f of G.fx) f.t += dt;
+  G.fx = G.fx.filter(f => f.t < f.life);
+  for(const f of G.floats){ f.t += dt; f.y -= 55*dt; }
+  G.floats = G.floats.filter(f => f.t < f.life);
+  if(G.shake > 0) G.shake = Math.max(0, G.shake - dt*46);
+  if(G.flash > 0) G.flash -= dt;
+  if(G.bannerT > 0) G.bannerT -= dt;
+
+  // HUD 血条掉血残影
+  G.hudHp = (G.hudHp === undefined) ? P.hp : G.hudHp;
+  if(G.hudHp < P.hp) G.hudHp = P.hp;            // 回血直接跟上
+  else G.hudHp = lerp(G.hudHp, P.hp, Math.min(1, dt*3.2));
+  if(Math.abs(G.hudHp - P.hp) < 0.5) G.hudHp = P.hp;
+
+  const fe = G.focus;
+  if(fe && G.hudEhpId !== fe.id){
+    G.hudEhpId = fe.id; G.hudEhp = fe.hp;
+  }
+  if(fe){
+    if(G.hudEhp < fe.hp) G.hudEhp = fe.hp;
+    else G.hudEhp = lerp(G.hudEhp, fe.hp, Math.min(1, dt*3.2));
+    if(Math.abs(G.hudEhp - fe.hp) < 0.5) G.hudEhp = fe.hp;
+  }
+}
+
+/* ============================================================
+   关卡推进
+   ============================================================ */
+function startStage(idx){
+  G.stageIdx = idx;
+  const s = STAGES[idx];
+  G.stage = s;
+  G.enemies = [];
+  G.props = s.props.map(p => makeProp(p.type, p.x, p.y));
+  G.fx = []; G.floats = [];
+  G.camX = 0; G.encounterLock = null; G.focus = null;
+  s.enc.forEach(e => { e.done = false; e.spawned = false; });
+  P.x = 130; P.y = 596; P.z = 0; P.vx = 0;
+  P.hp = P.maxHp; P.rage = 0; P.rageT = 0;
+  G.hudHp = P.maxHp; G.hudEhp = 0; G.hudEhpId = null;
+  P.st = 'idle'; P.atk = null; P.grabE = null; P.holding = null;
+  P.dead = false; P.invuln = 1.2; P.combo = 0; P.comboPopT = 0; P.dashT = 0;
+  G.mode = 'play';
+  hideScreens();
+}
+
+function checkEncounters(){
+  const s = G.stage;
+  for(const e of s.enc){
+    if(e.spawned) continue;
+    if(P.x > e.x - 90){ spawnEncounter(e); return; }
+  }
+}
+
+function checkClear(){
+  const s = G.stage;
+  for(const e of s.enc){
+    if(!e.spawned || e.done) continue;
+    const alive = G.enemies.some(en => en.st !== 'dying');
+    if(alive) continue;
+    e.done = true;
+    G.encounterLock = null;
+    G.focus = null;
+    if(!s.enc.every(x => x.done)){
+      G.banner = 'GO!'; G.bannerT = 1.2; sfxGo();
+    } else {
+      G.banner = 'GO!'; G.bannerT = 1.2; sfxGo();
+    }
+  }
+}
+
+/* ============================================================
+   渲染：背景
+   ============================================================ */
+function drawBG(){
+  const cam = G.camX, s = G.stage;
+  // 天空
+  const sky = ctx.createLinearGradient(0,0,0,FLOOR_TOP+40);
+  if(s.bg === 'garage'){
+    sky.addColorStop(0,'#2b3340'); sky.addColorStop(1,'#4a5568');
+  } else if(s.bg === 'alley'){
+    sky.addColorStop(0,'#8f9ec2'); sky.addColorStop(1,'#c9d6ea');
+  } else {
+    sky.addColorStop(0,'#63b8e8'); sky.addColorStop(0.65,'#a9dcf7'); sky.addColorStop(1,'#e2f6ff');
+  }
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,FLOOR_TOP+6);
+
+  if(s.bg === 'beach') drawBeachBG(cam);
+  else if(s.bg === 'park') drawParkBG(cam);
+  else if(s.bg === 'alley') drawAlleyBG(cam);
+  else drawGarageBG(cam);
+
+  drawFloor(s.bg, cam);
+}
+
+function drawFloor(kind, cam){
+  const g = ctx.createLinearGradient(0, FLOOR_TOP, 0, H);
+  if(kind === 'beach'){ g.addColorStop(0,'#f2d5a3'); g.addColorStop(1,'#dcb87c'); }
+  else if(kind === 'park'){ g.addColorStop(0,'#7cc24f'); g.addColorStop(1,'#4f8f31'); }
+  else if(kind === 'alley'){ g.addColorStop(0,'#5b6273'); g.addColorStop(1,'#3b4150'); }
+  else { g.addColorStop(0,'#585f6b'); g.addColorStop(1,'#3a4049'); }
+  ctx.fillStyle = g;
+  ctx.fillRect(0,FLOOR_TOP,W,H-FLOOR_TOP);
+
+  // 深度横纹
+  ctx.globalAlpha = 0.09;
+  ctx.fillStyle = '#000';
+  for(let i=0;i<5;i++){
+    const y = FLOOR_TOP + 16 + i*38;
+    ctx.fillRect(0,y,W,3);
+  }
+  ctx.globalAlpha = 1;
+
+  // 前半部分暗角
+  const vg = ctx.createLinearGradient(0,H-140,0,H);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.35)');
+  ctx.fillStyle = vg; ctx.fillRect(0,H-140,W,140);
+}
+
+function drawBeachBG(cam){
+  // 太阳
+  ctx.fillStyle = 'rgba(255,236,150,.9)';
+  circle(1040 - cam*0.12, 110, 52);
+  ctx.fillStyle = 'rgba(255,246,190,.35)';
+  circle(1040 - cam*0.12, 110, 78);
+
+  // 海
+  const sea = ctx.createLinearGradient(0,296,0,414);
+  sea.addColorStop(0,'#3aa0c8'); sea.addColorStop(1,'#63c5de');
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, 300, W, 112);
+
+  // 浪
+  for(let row=0;row<3;row++){
+    const y = 320 + row*26;
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.42 - row*0.1) + ')';
+    for(let i=0;i<9;i++){
+      const x = ((i*180 + row*60 - cam*(0.4+row*0.05)) % (W+240)) - 120;
+      ctx.beginPath();
+      ctx.ellipse(x, y + Math.sin(i+row)*4, 44, 6, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+  // 浪花白边
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  for(let i=0;i<14;i++){
+    const x = ((i*130 - cam*0.35) % (W+200)) - 100;
+    ctx.beginPath(); ctx.ellipse(x, 404, 26, 5, 0, 0, Math.PI*2); ctx.fill();
+  }
+
+  // 沙滩
+  const sand = ctx.createLinearGradient(0,384,0,FLOOR_TOP+8);
+  sand.addColorStop(0,'#f2dcae'); sand.addColorStop(1,'#e3c489');
+  ctx.fillStyle = sand;
+  ctx.beginPath();
+  ctx.moveTo(0,392); ctx.quadraticCurveTo(W*0.4, 372, W, 396);
+  ctx.lineTo(W, FLOOR_TOP+6); ctx.lineTo(0, FLOOR_TOP+6); ctx.closePath(); ctx.fill();
+
+  // 沙粒
+  ctx.fillStyle = 'rgba(180,140,90,.28)';
+  for(let i=0;i<70;i++){
+    const sx = ((i*97 + 13) % 1400) - cam*0.9 % 1400;
+    const sy = 400 + ((i*53) % 68);
+    ctx.fillRect(((sx+1400)%1400), sy, 3, 2);
+  }
+
+  // 棕榈
+  for(let i=0;i<3;i++){
+    const px = 240 + i*430 - cam*0.55;
+    drawPalm(px, 392);
+  }
+  // 遮阳伞
+  const ux = 980 - cam*0.85;
+  ctx.strokeStyle = '#cf543f'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(ux,392); ctx.lineTo(ux,478); ctx.stroke();
+  ctx.fillStyle = '#ef6a5b';
+  ctx.beginPath(); ctx.moveTo(ux-74, 396); ctx.lineTo(ux+74, 396); ctx.lineTo(ux, 326); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f8f4ea';
+  ctx.beginPath(); ctx.moveTo(ux-30, 396); ctx.lineTo(ux+6, 396); ctx.lineTo(ux, 332); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(ux+38, 396); ctx.lineTo(ux+60, 396); ctx.lineTo(ux, 332); ctx.closePath(); ctx.fill();
+}
+function drawPalm(x, baseY){
+  ctx.strokeStyle = '#8a5f3c'; ctx.lineWidth = 12;
+  ctx.beginPath(); ctx.moveTo(x, baseY); ctx.quadraticCurveTo(x+18, baseY-70, x+8, baseY-140); ctx.stroke();
+  ctx.fillStyle = '#3f8f3a';
+  for(let i=0;i<5;i++){
+    const a = -2.6 + i*0.55;
+    ctx.save(); ctx.translate(x+8, baseY-140); ctx.rotate(a);
+    ctx.beginPath(); ctx.ellipse(40,0,42,13,0,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawParkBG(cam){
+  // 远山
+  ctx.fillStyle = '#a8d98a';
+  ctx.beginPath();
+  ctx.moveTo(-40 - cam*0.15, 330);
+  ctx.quadraticCurveTo(260 - cam*0.15, 220, 620 - cam*0.15, 320);
+  ctx.quadraticCurveTo(900 - cam*0.15, 230, W+80, 330);
+  ctx.lineTo(W, FLOOR_TOP); ctx.lineTo(-40, FLOOR_TOP); ctx.closePath(); ctx.fill();
+
+  // 云
+  const drift = nowMs()*10;
+  for(let i=0;i<4;i++){
+    const x = ((i*320 + 60 - cam*0.3 + drift*0.2) % (W+300)) - 150;
+    const y = 70 + (i%2)*56;
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    circle(x,y,26); circle(x+34,y-12,32); circle(x+70,y,24);
+  }
+
+  // 木栅栏
+  const fy = FLOOR_TOP - 96;
+  ctx.fillStyle = '#a9784a';
+  ctx.fillRect(0, fy, W, 96);
+  ctx.fillStyle = '#8d6039';
+  for(let x = -(cam*0.8 % 42); x < W; x += 42){
+    ctx.fillRect(x, fy, 26, 96);
+    ctx.fillStyle = 'rgba(0,0,0,.10)'; ctx.fillRect(x+20, fy, 6, 96); ctx.fillStyle = '#8d6039';
+  }
+  ctx.fillStyle = '#7c5230'; ctx.fillRect(0, fy-10, W, 12);
+  ctx.fillStyle = '#7c5230'; ctx.fillRect(0, fy+70, W, 14);
+
+  // 灌木
+  for(let i=0;i<6;i++){
+    const x = ((i*260 - cam*0.75) % (W+220)) - 110;
+    ctx.fillStyle = '#4f9c3f';
+    circle(x, FLOOR_TOP-26, 34); circle(x+34, FLOOR_TOP-16, 26);
+  }
+}
+
+function drawAlleyBG(cam){
+  // 建筑
+  ctx.fillStyle = '#c9b6a1';
+  ctx.fillRect(0, 200, W, FLOOR_TOP-200);
+  ctx.fillStyle = '#b9a48d';
+  for(let i=0;i<8;i++){
+    const x = i*180 - (cam*0.6 % 180);
+    ctx.fillRect(x, 210, 120, FLOOR_TOP-212);
+  }
+  // 窗
+  ctx.fillStyle = '#6b7f95';
+  for(let i=0;i<8;i++){
+    const x = 30 + i*180 - (cam*0.6 % 180);
+    ctx.fillRect(x, 240, 74, 58);
+  }
+  // 铁网
+  const fy = FLOOR_TOP - 90;
+  ctx.strokeStyle = '#3d4653'; ctx.lineWidth = 3;
+  for(let x = -(cam*0.85 % 40); x < W; x += 40){
+    ctx.beginPath(); ctx.moveTo(x, fy); ctx.lineTo(x+40, fy+90); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x+40, fy); ctx.lineTo(x, fy+90); ctx.stroke();
+  }
+  // 涂鸦
+  ctx.fillStyle = '#e05252';
+  ctx.font = '900 44px sans-serif';
+  ctx.fillText('KIDS', 240 - cam*0.7, 400);
+}
+
+function drawGarageBG(cam){
+  // 墙体
+  ctx.fillStyle = '#39404b';
+  ctx.fillRect(0, 150, W, FLOOR_TOP-150);
+  ctx.fillStyle = '#2f353f';
+  for(let i=0;i<10;i++){
+    ctx.fillRect(i*140 - (cam*0.7 % 140), 150, 8, FLOOR_TOP-150);
+  }
+  // 轮胎堆
+  for(let i=0;i<4;i++){
+    const x = 200 + i*260 - cam*0.8;
+    ctx.fillStyle = '#1e2229';
+    circle(x, 400, 38); ctx.fillStyle = '#2b3038'; circle(x, 400, 22);
+    circle(x+18, 400-30, 30); ctx.fillStyle = '#2b3038'; circle(x+18, 370, 16);
+  }
+  // 招牌
+  ctx.fillStyle = '#5b3b22';
+  ctx.fillRect(520 - cam*0.7, 186, 420, 74);
+  ctx.fillStyle = '#6d4826';
+  ctx.fillRect(520 - cam*0.7, 186, 420, 8);
+  ctx.fillStyle = '#ffcf5c';
+  ctx.font = '900 34px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('AUTO REPAIR', 730 - cam*0.7, 236);
+  ctx.textAlign = 'left';
+}
+
+/* ============================================================
+   渲染：角色
+   ============================================================ */
+function shadow(x, y, w){
+  ctx.fillStyle = 'rgba(0,0,0,.28)';
+  ctx.beginPath(); ctx.ellipse(x, y+2, w, w*0.32, 0, 0, Math.PI*2); ctx.fill();
+}
+
+function drawRageChar(){
+  const f = P.facing, a = P.anim, tt = nowMs();
+  const x = P.x, y = P.y - P.z;
+  const pose = buildPose(a, P.st, tt);
+  const bob = (a === 'walk' || a === 'run') ? 0 : Math.sin(tt*2.4) * 1.6;
+
+  ctx.save();
+  if(P.invuln > 0 && Math.floor(tt*14)%2 === 0) ctx.globalAlpha = 0.55;
+  ctx.translate(x, y - bob - pose.hipY);
+  ctx.scale(f, 1);
+
+  const P1 = '#8154d8', P2 = '#5a33a1', P3 = '#3a1f66', SKIN = '#cdbaf4', MASK = '#f8f3e7';
+
+  /* 冲刺残影 */
+  if(P.dashT > 0){
+    for(let i = 1; i <= 3; i++){
+      ctx.globalAlpha = 0.15 - i * 0.035;
+      ctx.fillStyle = '#a583ef';
+      rr(-34 - i * 13, -150, 68, 82, 20);
+      circle(-i * 13 + 4, -178, 34);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* 倒地 / 风车整体旋转 */
+  if(P.st === 'down'){ ctx.translate(-4, -10); ctx.rotate(-1.12); }
+  if(pose.spin){ ctx.translate(0, -92); ctx.rotate(pose.spin); ctx.translate(0, 92); }
+
+  /* 双腿（两段骨骼） */
+  drawLeg(pose.bLeg, pose.bK, false, P3);
+  drawLeg(pose.fLeg, pose.fK, true, P3);
+
+  /* 躯干组：以前倾角绕胯旋转 */
+  ctx.save();
+  ctx.translate(0, -66);
+  ctx.rotate(pose.lean);
+  ctx.translate(0, 66);
+
+  /* 后手 */
+  drawArm(-26, -128, pose.bA, pose.bE, pose.bL1, pose.bL2, pose.bF, '#4c2c8c', '#a793dd');
+
+  /* 躯干（倒三角） */
+  ctx.fillStyle = P1;
+  ctx.beginPath();
+  ctx.moveTo(-40, -142);
+  ctx.quadraticCurveTo(-46, -108, -24, -72);
+  ctx.lineTo(24, -72);
+  ctx.quadraticCurveTo(46, -108, 40, -142);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.stroke();
+  /* 侧面暗部 */
+  ctx.fillStyle = 'rgba(20,6,40,.16)';
+  ctx.beginPath();
+  ctx.moveTo(14, -140); ctx.lineTo(40, -142);
+  ctx.quadraticCurveTo(46, -108, 24, -72); ctx.lineTo(14, -72);
+  ctx.closePath(); ctx.fill();
+  /* 兜帽前襟 */
+  ctx.fillStyle = P2;
+  ctx.beginPath();
+  ctx.moveTo(-26, -140); ctx.lineTo(26, -140);
+  ctx.quadraticCurveTo(0, -126, -26, -140);
+  ctx.closePath(); ctx.fill();
+  /* 胸肌线 */
+  ctx.strokeStyle = 'rgba(25,8,50,.22)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(6,-132); ctx.quadraticCurveTo(14,-114,4,-100); ctx.stroke();
+  /* 肩 */
+  ctx.fillStyle = P1;
+  circle(-30, -132, 15); circle(30, -132, 15);
+  /* 腰带 + 骷髅扣 */
+  ctx.fillStyle = '#241736'; rr(-27, -80, 54, 14, 5);
+  ctx.fillStyle = '#e9dfc4'; circle(0, -73, 8.5);
+  ctx.fillStyle = '#241736'; circle(-3, -74, 2.1); circle(3, -74, 2.1);
+  ctx.fillRect(-2, -67, 4, 3);
+
+  /* 前手 */
+  drawArm(26, -130, pose.fA, pose.fE, pose.fL1, pose.fL2, pose.fF, '#9668e6', SKIN);
+
+  /* 肩关节 */
+  ctx.fillStyle = '#4a2a86';
+  circle(-30, -131, 7.5); circle(30, -131, 7.5);
+
+  /* 出拳残影 */
+  if(P.st === 'attack' && P.atkT < 0.22 &&
+     (a === 'jab' || a === 'jab2' || a === 'hook' || a === 'dashA' || a === 'slam' || a === 'smash')){
+    const k = 1 - P.atkT / 0.22;
+    ctx.globalAlpha = 0.55 * k;
+    ctx.strokeStyle = '#e9ddff'; ctx.lineWidth = 7 * k + 2;
+    ctx.beginPath(); ctx.arc(24, -128, 76, -0.95, 0.45); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  /* 头部 */
+  ctx.save();
+  ctx.translate(3, -181);
+  ctx.rotate(pose.head);
+  ctx.scale(1.0, 1.0);
+  /* 兜帽 */
+  ctx.fillStyle = P2;
+  ctx.beginPath(); ctx.ellipse(-2, 2, 43, 41, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.8; ctx.stroke();
+  /* 兜帽内阴影 */
+  ctx.fillStyle = '#47267e';
+  ctx.beginPath(); ctx.ellipse(1, 7, 37, 35, 0.02, 0, Math.PI*2); ctx.fill();
+  /* 面具 */
+  ctx.fillStyle = MASK;
+  ctx.beginPath(); ctx.ellipse(2, -1, 33, 31, 0.04, 0, Math.PI*2); ctx.fill();
+  /* 破布状下沿 */
+  ctx.beginPath();
+  ctx.moveTo(-27, 10); ctx.lineTo(-15, 27); ctx.lineTo(-5, 13);
+  ctx.lineTo(6, 27); ctx.lineTo(16, 13); ctx.lineTo(28, 22);
+  ctx.lineTo(26, 6); ctx.lineTo(-25, 6); ctx.closePath(); ctx.fill();
+  /* 眼窝 */
+  ctx.fillStyle = '#181020';
+  ctx.beginPath(); ctx.ellipse(-13, -3, 10.5, 8.4, -0.18, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(19, -3, 9.4, 7.8, 0.18, 0, Math.PI*2); ctx.fill();
+  /* 眼神光 */
+  ctx.fillStyle = '#ffdf6b';
+  circle(-14, -4, 2.7); circle(18, -4, 2.4);
+  /* 缝合嘴 */
+  ctx.strokeStyle = '#8e8674'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-15, 15); ctx.lineTo(15, 17); ctx.stroke();
+  ctx.lineWidth = 2;
+  for(let i=-12;i<=12;i+=6){
+    ctx.beginPath(); ctx.moveTo(i, 12); ctx.lineTo(i+1.5, 20); ctx.stroke();
+  }
+  ctx.restore();          // 头部
+  ctx.restore();          // 躯干组
+
+  /* 爆气光环 */
+  if(P.rageT > 0){
+    ctx.globalAlpha = 0.38 + Math.sin(tt*10)*0.12;
+    const gr = ctx.createRadialGradient(0,-110,10,0,-110,115);
+    gr.addColorStop(0,'rgba(170,100,255,.6)'); gr.addColorStop(1,'rgba(170,100,255,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0,-110,115,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+/* ============================================================
+   主角姿态：两段手臂 / 两段腿 / 躯干前倾
+   ============================================================ */
+const _easeOut = x => 1 - Math.pow(1 - x, 2);
+
+function atkCurve(p){
+  // 前摇后拉 → 打到最远 → 收招
+  if(p < 0.22) return -0.30 * Math.sin((p / 0.22) * Math.PI / 2);
+  if(p < 0.42) return _easeOut((p - 0.22) / 0.20);
+  return Math.max(0, 1 - (p - 0.42) / 0.58);
+}
+
+function basePose(){
+  return {
+    lean: 0.02, hipY: 0, head: 0, spin: 0,
+    fA: -0.05, fE: -0.34, fL1: 34, fL2: 30, fF: 14,
+    bA: 0.12, bE: -0.24, bL1: 32, bL2: 28, bF: 13,
+    fLeg: -0.12, fK: 0.10, bLeg: 0.14, bK: 0.12
+  };
+}
+
+function movePose(a, u, p){
+  const e = atkCurve(u);
+  switch(a){
+    case 'jab': case 'jab2':
+      p.lean = 0.02 + 0.15 * e;
+      p.fA = 0.32 - 1.88 * e; p.fE = 0.28 + 0.04 * e;
+      p.fL1 = 36; p.fL2 = 34; p.fF = 16;
+      p.bA = 0.50 - 0.26 * e;
+      p.fLeg = -0.10 * e; p.fK = 0.05 + 0.16 * e;
+      p.bLeg = 0.08 * e;
+      break;
+    case 'hook':
+      p.lean = 0.03 + 0.18 * e;
+      p.fA = 0.42 - 1.38 * e; p.fE = 0.55 - 1.05 * e;
+      p.fL1 = 34; p.fL2 = 32; p.fF = 18;
+      p.bA = 0.55 - 0.30 * e;
+      p.fLeg = -0.15 * e; p.bLeg = 0.10 * e;
+      break;
+    case 'upper':
+      p.lean = 0.02 + 0.07 * e; p.hipY = -2 * Math.max(0, e);
+      p.fA = 0.30 - 2.30 * e; p.fE = 0.45 - 0.40 * e;
+      p.fL1 = 34; p.fL2 = 32; p.fF = 17;
+      p.fLeg = -0.20 * e; p.bLeg = 0.10 * e;
+      break;
+    case 'slam': case 'smash': {
+      const k = u < 0.30 ? -0.5 : (u < 0.50 ? (u - 0.30) / 0.20 : Math.max(0, 1 - (u - 0.50) / 0.45));
+      p.lean = 0.02 + 0.22 * k;
+      p.fA = -2.62 + 3.58 * k; p.fE = 0.22;
+      p.fL1 = 36; p.fL2 = 34; p.fF = 19;
+      p.bA = -2.52 + 3.48 * k; p.bE = 0.25;
+      p.bL1 = 34; p.bL2 = 32; p.bF = 18;
+      p.fLeg = -0.12 * k; p.bLeg = 0.08 * k;
+      break;
+    }
+    case 'head':
+      p.lean = 0.02 + 0.34 * e; p.head = 0.12 * e;
+      p.fA = 0.30 - 0.72 * e; p.fE = 0.30 + 0.60 * e;
+      p.bA = 0.50 + 0.40 * e;
+      p.fLeg = -0.22 * e; p.bLeg = 0.18 * e;
+      break;
+    case 'kick':
+      p.lean = 0.02 + 0.13 * e;
+      p.fLeg = -1.22 * e; p.fK = 0.50 * e;
+      p.bLeg = 0.14 * e;
+      p.fA = 0.62; p.fE = 0.90; p.bA = 0.92; p.bE = 0.70;
+      break;
+    case 'dashA':
+      p.lean = 0.02 + 0.24 * e;
+      p.fA = 0.30 - 1.88 * e; p.fE = 0.30;
+      p.fL1 = 37; p.fL2 = 35; p.fF = 17;
+      p.fLeg = -0.30; p.fK = 0.24; p.bLeg = 0.32; p.bK = 0.30;
+      break;
+    case 'spin':
+      p.spin = nowMs() * 20;
+      p.fA = -1.52; p.fE = 0.02; p.bA = 1.52; p.bE = 0.02;
+      p.fL1 = 36; p.fL2 = 34; p.bL1 = 34; p.bL2 = 32;
+      p.fF = 17; p.lean = 0.12;
+      p.fLeg = -0.12; p.bLeg = 0.12;
+      break;
+    case 'grab':
+      p.fA = -1.42; p.fE = 0.16; p.bA = -1.28; p.bE = 0.22;
+      p.lean = 0.09; p.fL1 = 32; p.fL2 = 30;
+      break;
+  }
+}
+
+function buildPose(a, st, tt){
+  const p = basePose();
+
+  if(st === 'attack' && P.atk && MOVES[P.atk]){
+    movePose(a, clamp(P.atkT / MOVES[P.atk].dur, 0, 1), p);
+  } else if(st === 'grab'){
+    movePose('grab', 0, p);
+  }
+
+  if(st === 'hurt'){
+    p.lean = -0.24; p.head = -0.20;
+    p.fA = -1.05; p.bA = -1.35; p.fE = -0.15; p.bE = -0.15;
+    p.fLeg = 0.18; p.bLeg = -0.22; p.fK = 0.30; p.bK = 0.35;
+  }
+
+  if(st === 'down'){
+    p.fLeg = -0.55; p.bLeg = -0.45; p.fK = 1.15; p.bK = 1.05;
+    p.fA = -0.45; p.bA = -0.25; p.lean = 0.02;
+  }
+
+  if((a === 'walk' || a === 'run') && st !== 'attack' && st !== 'hurt' && st !== 'down'){
+    const run = a === 'run';
+    const ph = tt * (run ? 13 : 9);
+    const s = Math.sin(ph), c = Math.cos(ph);
+    p.lean = run ? 0.16 : 0.07;
+    p.fLeg = s * 0.55; p.bLeg = -s * 0.55;
+    p.fK = Math.max(0, -s) * 0.55 + 0.05;
+    p.bK = Math.max(0, s) * 0.55 + 0.05;
+    p.fA = -0.05 - s * 0.50; p.bA = 0.14 + s * 0.44;
+    p.fE = -0.30 + Math.abs(s) * 0.10;
+    p.bE = -0.20 + Math.abs(s) * 0.08;
+    p.hipY = Math.abs(c) * 2.4;
+  }
+  return p;
+}
+
+const INK = '#251743';
+function rrInk(x, y, w, h, r, lw){
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = lw || 2.4;
+  pathRR(x, y, w, h, r);
+  ctx.stroke();
+}
+function drawLeg(swing, knee, front, col){
+  ctx.save();
+  ctx.translate(front ? 18 : -20, -70);
+  ctx.rotate(swing);
+  ctx.fillStyle = front ? col : '#2a1247';
+  rr(-12, 0, 24, 36, 11);          // 大腿
+  rrInk(-12, 0, 24, 36, 11);
+  ctx.translate(0, 32);
+  ctx.rotate(-knee);
+  ctx.fillStyle = front ? col : '#2a1247';
+  rr(-11, 0, 21, 40, 10);          // 小腿
+  rrInk(-11, 0, 21, 40, 10);
+  /* 靴 */
+  ctx.fillStyle = front ? '#2a1c42' : '#1e1330';
+  rr(-13, 26, 34, 15, 7);
+  rrInk(-13, 26, 34, 15, 7);
+  ctx.fillStyle = 'rgba(255,255,255,.13)';
+  rr(-10, 28, 28, 3, 2);
+  /* 鞋底 */
+  ctx.fillStyle = '#120b1e';
+  rr(-13, 37, 34, 5, 2.5);
+  ctx.restore();
+}
+
+function drawArm(ax, ay, sh, el, l1, l2, fist, col, skin){
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(sh);
+  ctx.fillStyle = col;
+  rr(-9, -6, 18, l1 + 8, 9);       // 上臂
+  rrInk(-9, -6, 18, l1 + 8, 9);
+  ctx.translate(0, l1);
+  ctx.rotate(el);
+  ctx.fillStyle = col;
+  rr(-8, -3, 16, l2 + 4, 8);       // 前臂
+  rrInk(-8, -3, 16, l2 + 4, 8);
+  ctx.fillStyle = '#2a1a4a';
+  rr(-9, l2 - 7, 18, 7, 3);        // 护腕
+  ctx.fillStyle = skin;
+  circle(0, l2 + 3, fist);         // 拳
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(0, l2 + 3, fist + 2.5, 0, Math.PI*2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(48,22,80,.45)'; ctx.lineWidth = 2;
+  for(let i = -1; i <= 1; i++){
+    ctx.beginPath();
+    ctx.moveTo(i * fist * 0.4, l2 + fist * 0.35);
+    ctx.lineTo(i * fist * 0.4, l2 + fist * 1.05);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawKid(e){
+  const x = e.x, y = e.y - e.z;
+  const sc = 0.92;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(e.facing, 1);
+
+  const hurt = (e.st === 'hurt' || e.st === 'air');
+  const down = (e.st === 'down' || e.st === 'dying');
+
+  // 腿
+  ctx.fillStyle = '#4b4f6a';
+  rr(-14, -50, 11, 52, 5);
+  rr(4, -50, 11, 52, 5);
+  ctx.fillStyle = '#2a2d3d';
+  rr(-18, -8, 16, 10, 5); rr(2, -8, 16, 10, 5);
+
+  // 身体
+  ctx.fillStyle = e.color;
+  rr(-20, -92, 40, 46, 10);
+
+  // 脖子
+  ctx.fillStyle = '#f0b3c8';
+  rr(-9, -100, 18, 14, 4);
+
+  // 头（方块）
+  ctx.save();
+  ctx.translate(0, -128);
+  if(hurt) ctx.rotate(-0.18);
+  if(down) ctx.rotate(-1.35);
+  ctx.fillStyle = '#f7c6d8';
+  if(e.type === 'helmet') ctx.fillStyle = '#f3d6a8';
+  rr(-28, -30, 56, 58, 8);
+  // 头发/头盔
+  if(e.type === 'helmet'){
+    ctx.fillStyle = '#b8c3cf';
+    ctx.beginPath(); ctx.arc(0,-28,30,Math.PI,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#96a1ae';
+    rr(-30,-30,60,9,4);
+  } else {
+    ctx.fillStyle = '#3a2b34';
+    rr(-28,-30,56,16,8);
+  }
+  // 眼睛
+  ctx.fillStyle = '#221d26';
+  if(e.st === 'dying' || e.hp <= 0){
+    ctx.lineWidth = 4; ctx.strokeStyle = '#221d26';
+    ctx.beginPath(); ctx.moveTo(-18,-2); ctx.lineTo(-6,8); ctx.moveTo(-6,-2); ctx.lineTo(-18,8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10,-2); ctx.lineTo(22,8); ctx.moveTo(22,-2); ctx.lineTo(10,8); ctx.stroke();
+  } else if(hurt){
+    ctx.fillStyle = '#221d26';
+    circle(-12, 2, 5); circle(12, 2, 5);
+    ctx.strokeStyle = '#b8455f'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 16, 8, 0, Math.PI); ctx.stroke();
+  } else {
+    circle(-11, 2, 6); circle(11, 2, 6);
+    ctx.fillStyle = '#fff'; circle(-13, 0, 2); circle(9, 0, 2);
+    ctx.strokeStyle = '#b8455f'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 14, 7, 0.1*Math.PI, 0.9*Math.PI); ctx.stroke();
+  }
+  ctx.restore();
+
+  // 手
+  const swing = Math.sin(e.wob) * 5;
+  if(hurt || down){
+    ctx.fillStyle = '#f7c6d8';
+    circle(-26, -84, 8); circle(26, -84, 8);
+  } else {
+    ctx.fillStyle = e.type === 'helmet' ? '#f3d6a8' : '#f7c6d8';
+    ctx.save(); ctx.translate(-20,-86); ctx.rotate(0.34 + swing*0.02); rr(-6,0,12,30,6); circle(0,32,7); ctx.restore();
+    ctx.save(); ctx.translate(20,-86); ctx.rotate(-0.34 - swing*0.02); rr(-6,0,12,30,6); circle(0,32,7); ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawWilbur(e){
+  const x = e.x, y = e.y - e.z;
+  const hurt = (e.st === 'hurt' || e.st === 'air');
+  const down = (e.st === 'down' || e.st === 'dying');
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(e.facing, 1);
+  // 腿
+  ctx.fillStyle = '#d94f4f';
+  rr(-34, -66, 28, 68, 12); rr(6, -66, 28, 68, 12);
+  ctx.fillStyle = '#2f3444';
+  rr(-38, -10, 36, 12, 6); rr(2, -10, 36, 12, 6);
+  // 身体
+  ctx.fillStyle = '#f0eee6';
+  rr(-44, -146, 88, 82, 18);
+  // 腰带
+  ctx.fillStyle = '#c94a4a'; rr(-46,-68,92,14,6);
+  // 手臂（大块头）
+  ctx.fillStyle = '#f0eee6';
+  const punch = e.st === 'attack' || e.st === 'windup';
+  ctx.save(); ctx.translate(38, -130); ctx.rotate(punch ? -1.2 : 0.35);
+  rr(-10, 0, 20, 66, 10); ctx.fillStyle = '#ffffff'; circle(0, 66, 22); ctx.restore();
+  ctx.save(); ctx.translate(-38, -130); ctx.rotate(0.4);
+  ctx.fillStyle = '#e5e2d8'; rr(-10,0,20,64,10); ctx.fillStyle='#fff'; circle(0,64,20); ctx.restore();
+
+  // 方头
+  ctx.save();
+  ctx.translate(0, -186);
+  if(hurt) ctx.rotate(-0.12);
+  if(down) ctx.rotate(-1.2);
+  ctx.fillStyle = '#f2c4d8';
+  rr(-36, -34, 72, 70, 10);
+  // 头发
+  ctx.fillStyle = '#2b2230';
+  rr(-36, -40, 72, 26, 8);
+  // 眼
+  ctx.fillStyle = '#201a24';
+  circle(-15, -2, 7); circle(15, -2, 7);
+  // 眉
+  ctx.strokeStyle = '#201a24'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(-26,-16); ctx.lineTo(-8,-8); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(26,-16); ctx.lineTo(8,-8); ctx.stroke();
+  // 嘴
+  ctx.strokeStyle = '#a83c50'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(-12, 16); ctx.lineTo(12, 16); ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawBoss(e){
+  const x = e.x, y = e.y - e.z;
+  const hurt = (e.st === 'hurt' || e.st === 'air');
+  const down = (e.st === 'down' || e.st === 'dying');
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(e.facing, 1);
+  // 腿
+  ctx.fillStyle = '#2f3340';
+  rr(-28, -70, 22, 72, 10); rr(6, -70, 22, 72, 10);
+  ctx.fillStyle = '#e35b3a';
+  rr(-32, -12, 30, 12, 6); rr(2, -12, 30, 12, 6);
+  // 上身（脏工装）
+  ctx.fillStyle = '#6b4a3a';
+  rr(-40, -158, 80, 92, 18);
+  ctx.fillStyle = '#7f5843';
+  rr(-40, -158, 80, 16, 10);
+  // 胸前反光条
+  ctx.fillStyle = '#f2a93b';
+  rr(-40, -104, 80, 9, 4);
+  // 枪
+  ctx.save(); ctx.translate(28, -120); ctx.rotate(hurt ? 0.35 : -0.06);
+  ctx.fillStyle = '#20222a';
+  rr(-9, -8, 15, 28, 5);         // 握把
+  rr(-9, -18, 46, 13, 5);        // 枪身
+  rr(30, -16, 12, 9, 3);         // 枪口
+  ctx.fillStyle = '#4a4f5c'; rr(2, -15, 12, 4, 2);
+  ctx.restore();
+  // 头（帽子）
+  ctx.save();
+  ctx.translate(0, -196);
+  if(hurt) ctx.rotate(-0.14);
+  if(down) ctx.rotate(-1.25);
+  ctx.fillStyle = '#f3c9a6';
+  rr(-30, -30, 60, 62, 10);
+  // 帽子
+  ctx.fillStyle = '#ff8a2b';
+  ctx.beginPath(); ctx.arc(0,-28,32,Math.PI,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#e0751f';
+  rr(-34,-30,68,10,5);
+  // 眼睛
+  ctx.fillStyle = '#1d1a1f';
+  circle(-13, 0, 6); circle(13, 0, 6);
+  ctx.strokeStyle = '#1d1a1f'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(-24,-12); ctx.lineTo(-6,-6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(24,-12); ctx.lineTo(6,-6); ctx.stroke();
+  // 嘴
+  ctx.strokeStyle = '#8f3341'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(-14, 18); ctx.lineTo(14, 14); ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+
+/* ============================================================
+   渲染：道具
+   ============================================================ */
+function drawProp(pr){
+  const x = pr.x, y = pr.y - pr.z;
+  if(pr.bullet){
+    ctx.fillStyle = '#ffe14d';
+    circle(x, y, 9);
+    ctx.fillStyle = '#ff8a2b'; circle(x - pr.vx*0.01, y, 5);
+    return;
+  }
+  if(pr.type === 'gascan'){
+    ctx.fillStyle = '#c0392b';
+    rr(x-24, y-56, 48, 56, 8);
+    ctx.fillStyle = '#e74c3c';
+    rr(x-18, y-50, 36, 40, 6);
+    ctx.fillStyle = '#7d1f14';
+    rr(x-6, y-66, 12, 12, 4);
+    ctx.fillStyle = '#ffe14d';
+    ctx.font = '900 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('GAS', x, y-28);
+  } else if(pr.type === 'trash'){
+    ctx.fillStyle = '#4a7c59';
+    rr(x-22, y-58, 44, 58, 6);
+    ctx.fillStyle = '#5f9c70';
+    rr(x-18, y-54, 36, 12, 4);
+    ctx.fillStyle = '#3d6a4b';
+    ctx.fillRect(x-22, y-40, 44, 3);
+  } else if(pr.type === 'ball'){
+    ctx.fillStyle = '#ff8a2b'; circle(x, y-20, 20);
+    ctx.strokeStyle = '#b8531a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x-20,y-20); ctx.lineTo(x+20,y-20); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y-20, 20, 1.2, 1.9); ctx.stroke();
+  }
+  if(P.holding === pr){
+    // 头顶指示
+    ctx.fillStyle = 'rgba(255,225,77,.9)';
+    starShape(x, y-96, 10, 5, nowMs()*4, 'rgba(255,225,77,.9)');
+  }
+}
+
+/* ============================================================
+   渲染：特效
+   ============================================================ */
+function drawFx(){
+  for(const f of G.fx){
+    const p = f.t / f.life;
+    if(f.kind === 'spark'){
+      ctx.globalAlpha = 1 - p;
+      for(let i=0;i<6;i++){
+        const a = f.seed*6 + i*1.05;
+        const r = 14 + p*54;
+        starShape(f.x + Math.cos(a)*r*f.dir, f.y + Math.sin(a)*r*0.7, 8*(1-p)+3, 4, a, '#ffe14d');
+      }
+      ctx.globalAlpha = 1;
+    } else if(f.kind === 'star'){
+      ctx.globalAlpha = 1-p;
+      starShape(f.x + f.dir*30*p*2, f.y - 60*p, 16*(1-p)+4, 5, p*6, '#fff');
+      ctx.globalAlpha = 1;
+    } else if(f.kind === 'dust'){
+      ctx.globalAlpha = 0.5*(1-p);
+      ctx.fillStyle = '#e8dcc2';
+      circle(f.x + rand(-8,8), f.y - p*10, 8*(1-p)+3);
+      ctx.globalAlpha = 1;
+    } else if(f.kind === 'boom'){
+      const r = 20 + p*110;
+      ctx.globalAlpha = 1-p;
+      const g = ctx.createRadialGradient(f.x, f.y, r*0.2, f.x, f.y, r);
+      g.addColorStop(0,'rgba(255,240,180,.95)');
+      g.addColorStop(0.5,'rgba(255,150,40,.8)');
+      g.addColorStop(1,'rgba(200,60,20,0)');
+      ctx.fillStyle = g; circle(f.x, f.y, r);
+      ctx.globalAlpha = 1;
+    } else if(f.kind === 'fire'){
+      ctx.globalAlpha = 1-p;
+      for(let i=0;i<8;i++){
+        const a = f.seed*6 + i*0.8;
+        ctx.fillStyle = i%2 ? '#ffb703' : '#ff6b3d';
+        circle(f.x + Math.cos(a)*(30+p*90), f.y - 30 + Math.sin(a)*(20+p*70) - p*40, 14*(1-p)+4);
+      }
+      ctx.globalAlpha = 1;
+    } else if(f.kind === 'bolt'){
+      ctx.globalAlpha = 1-p;
+      ctx.strokeStyle = '#e8ddff'; ctx.lineWidth = 9*(1-p)+2;
+      ctx.beginPath();
+      let yy = 0, xx = f.x;
+      while(yy < 620){
+        yy += 60; xx += rand(-26,26);
+        ctx.lineTo(xx, f.y + yy);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+  // 飘字
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for(const f of G.floats){
+    const p = f.t / f.life;
+    ctx.globalAlpha = 1-p*p;
+    ctx.font = '900 ' + f.size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,10,5,.6)';
+    ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ============================================================
+   渲染：HUD
+   ============================================================ */
+function pathRR(x, y, w, h, r){
+  const rad = Math.min(r, Math.abs(w)/2, Math.abs(h)/2);
+  ctx.beginPath();
+  ctx.moveTo(x+rad, y);
+  ctx.arcTo(x+w, y, x+w, y+h, rad);
+  ctx.arcTo(x+w, y+h, x, y+h, rad);
+  ctx.arcTo(x, y+h, x, y, rad);
+  ctx.arcTo(x, y, x+w, y, rad);
+  ctx.closePath();
+}
+function panel(x, y, w, h, accent){
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, 'rgba(34,27,50,.94)');
+  g.addColorStop(0.55, 'rgba(18,14,28,.94)');
+  g.addColorStop(1, 'rgba(9,7,15,.95)');
+  ctx.fillStyle = g;
+  rr(x, y, w, h, 13);
+  // 顶部高光
+  ctx.fillStyle = 'rgba(255,255,255,.09)';
+  rr(x + 2, y + 2, w - 4, 3, 2);
+  // 边框
+  ctx.strokeStyle = 'rgba(255,255,255,.15)';
+  ctx.lineWidth = 2;
+  pathRR(x, y, w, h, 13); ctx.stroke();
+  // 强调条
+  ctx.fillStyle = accent;
+  rr(x + 8, y + 12, 4, h - 24, 2);
+}
+function drawFace(px, py, s, kind){
+  ctx.save(); ctx.translate(px, py); ctx.scale(s, s);
+  if(kind === 'rage'){
+    ctx.fillStyle = '#7c4fd0'; rr(-24,-26,48,48,14);
+    ctx.fillStyle = '#f6f1e4';
+    ctx.beginPath(); ctx.ellipse(0,-6,20,20,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#1b1520'; circle(-7,-9,3.4); circle(7,-8,3.2);
+    ctx.beginPath(); ctx.moveTo(-16,10); ctx.lineTo(-6,20); ctx.lineTo(0,6); ctx.fill();
+  } else if(kind === 'boss'){
+    ctx.fillStyle = '#f3c9a6'; rr(-20,-20,40,40,8);
+    ctx.fillStyle = '#ff8a2b';
+    ctx.beginPath(); ctx.arc(0,-18,24,Math.PI,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#e0751f'; rr(-24,-20,48,8,4);
+    ctx.fillStyle = '#1d1a1f'; circle(-7,2,3); circle(7,2,3);
+  } else {
+    ctx.fillStyle = '#f2c4d8'; rr(-22,-22,44,44,8);
+    ctx.fillStyle = '#2b2230'; rr(-22,-30,44,18,6);
+    ctx.fillStyle = '#201a24'; circle(-8,-2,3.2); circle(8,-2,3.2);
+  }
+  ctx.restore();
+}
+function bar(x, y, w, h, v, ghost, c1, c2){
+  // 槽底
+  ctx.fillStyle = 'rgba(0,0,0,.62)';
+  rr(x, y, w, h, h/2);
+  // 掉血残影
+  if(ghost !== undefined && ghost > v + 0.001){
+    const gw = clamp(ghost, 0, 1) * w;
+    ctx.fillStyle = 'rgba(228,72,77,.85)';
+    rr(x, y, gw, h, h/2);
+  }
+  // 实条
+  const ww = clamp(v, 0, 1) * w;
+  if(ww > 1){
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, c1);
+    g.addColorStop(0.5, c2);
+    g.addColorStop(1, c1);
+    ctx.fillStyle = g;
+    rr(x, y, ww, h, h/2);
+    // 高光
+    ctx.fillStyle = 'rgba(255,255,255,.22)';
+    rr(x + 3, y + 2.5, Math.max(2, ww - 6), h * 0.36, h * 0.18);
+  }
+  // 分段刻度
+  ctx.fillStyle = 'rgba(0,0,0,.28)';
+  for(let i = 1; i < 4; i++){
+    ctx.fillRect(x + w * i / 4 - 1, y + 2, 2, h - 4);
+  }
+  // 外框
+  ctx.strokeStyle = 'rgba(255,255,255,.26)';
+  ctx.lineWidth = 2;
+  pathRR(x, y, w, h, h/2); ctx.stroke();
+}
+
+function keycap(x, y, w, label){
+  ctx.fillStyle = 'rgba(255,255,255,.10)';
+  rr(x, y, w, 26, 6);
+  ctx.fillStyle = 'rgba(255,255,255,.16)';
+  rr(x, y, w, 5, 3);
+  ctx.strokeStyle = 'rgba(255,255,255,.28)';
+  ctx.lineWidth = 1.5;
+  pathRR(x, y, w, 26, 6); ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '800 13px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#f4efff';
+  ctx.fillText(label, x + w/2, y + 14);
+  ctx.textBaseline = 'alphabetic';
+}
+function drawHintBar(){
+  const items = [
+    ['←→↑↓', 58, '移动'],
+    ['A', 30, '轻拳'],
+    ['S', 30, '重拳'],
+    ['双击', 44, '冲刺'],
+    ['走近', 40, '抓取']
+  ];
+  // 先量宽度
+  let total = 0;
+  const gaps = [];
+  for(let i = 0; i < items.length; i++){
+    const g = i ? 16 : 0;
+    gaps.push(g);
+    total += g + items[i][1] + 6 + 40;
+  }
+  total -= 10;
+  let x = W/2 - total/2;
+  ctx.save();
+  ctx.globalAlpha = 0.95;
+  ctx.fillStyle = 'rgba(12,9,20,.62)';
+  rr(x - 16, H - 62, total + 32, 44, 12);
+  ctx.fillStyle = 'rgba(255,255,255,.06)';
+  rr(x - 13, H - 59, total + 26, 2, 1);
+  for(let i = 0; i < items.length; i++){
+    const it = items[i];
+    x += gaps[i];
+    keycap(x, H - 53, it[1], it[0]);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '700 12px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = 'rgba(220,214,240,.72)';
+    ctx.fillText(it[2], x + it[1] + 7, H - 39);
+    x += it[1] + 6 + 40;
+  }
+  ctx.restore();
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawHUD(){
+  const e = (G.focus && G.focus.st !== 'dead') ? G.focus : null;
+
+  /* ---------- 玩家 ---------- */
+  panel(20, 16, 340, 110, '#ffd43b');
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  circle(70, 70, 36);
+  ctx.strokeStyle = P.rageT > 0 ? '#c07bff' : 'rgba(255,255,255,.34)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(70, 70, 36, 0, Math.PI*2); ctx.stroke();
+  if(P.rageT > 0){
+    ctx.strokeStyle = 'rgba(190,124,255,.55)';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(70, 70, 40, 0, Math.PI*2); ctx.stroke();
+  }
+  drawFace(70, 70, 1.0, 'rage');
+
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffe14d';
+  ctx.font = '900 22px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText('RAGE', 118, 45);
+
+  bar(118, 55, 222, 10, P.rage/100, undefined, '#d9a6ff', '#7c3bd0');
+  bar(118, 74, 222, 18, P.hp/P.maxHp, G.hudHp/P.maxHp, '#ffe36b', '#e0951b');
+
+  ctx.font = '800 12px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#9d8fb3';
+  ctx.fillText('RAGE', 118, 108);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#e8e2f2';
+  ctx.fillText(Math.max(0, Math.round(P.hp)) + ' / ' + P.maxHp, 340, 108);
+
+  /* ---------- 对手 ---------- */
+  if(e){
+    const pw = 340, px = W - 20 - pw;
+    panel(px, 16, pw, 110, '#ff6b6b');
+
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    circle(px + pw - 70, 70, 36);
+    ctx.strokeStyle = 'rgba(255,255,255,.34)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(px + pw - 70, 70, 36, 0, Math.PI*2); ctx.stroke();
+    drawFace(px + pw - 70, 70, 0.95, e.type === 'boss' ? 'boss' : 'kid');
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ffdede';
+    ctx.font = '900 20px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText(e.name, px + pw - 118, 45);
+
+    bar(px + 18, 74, pw - 118, 18, e.hp/e.maxHp, G.hudEhp/e.maxHp, '#ff9a9a', '#c62828');
+
+    ctx.textAlign = 'left';
+    ctx.font = '800 12px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = '#c98f8f';
+    ctx.fillText('HP', px + 18, 108);
+  }
+
+  /* ---------- 分数 ---------- */
+  const sw = 240, sx = W/2 - sw/2, shh = 86;
+  const sg = ctx.createLinearGradient(0, 10, 0, 10 + shh);
+  sg.addColorStop(0, 'rgba(32,25,46,.92)');
+  sg.addColorStop(1, 'rgba(8,6,14,.92)');
+  ctx.fillStyle = sg;
+  rr(sx, 10, sw, shh, 14);
+  ctx.strokeStyle = 'rgba(255,255,255,.15)';
+  ctx.lineWidth = 2;
+  pathRR(sx, 10, sw, shh, 14); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.07)';
+  rr(sx + 3, 13, sw - 6, 3, 2);
+
+  ctx.textAlign = 'center';
+  ctx.font = '800 11px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#98a9bd';
+  ctx.fillText('S C O R E', W/2, 30);
+  ctx.font = '900 30px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(String(G.score).padStart(4, '0'), W/2, 59);
+  ctx.font = '700 13px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#9fb3cc';
+  ctx.fillText('第 ' + (G.stageIdx+1) + ' 关 · ' + G.stage.name, W/2, 82);
+
+  /* ---------- 连击 ---------- */
+  if(P.combo >= 2){
+    const pop = clamp((P.comboPopT || 0) / 0.18, 0, 1);
+    const sc = 1 + pop * 0.32 + Math.min(0.22, P.combo * 0.012);
+    ctx.save();
+    ctx.translate(48, H - 62);
+    ctx.rotate(-0.05);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+
+    ctx.font = '900 15px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.72)';
+    ctx.fillText('C O M B O', 3, -46);
+
+    ctx.save();
+    ctx.scale(sc, sc);
+    ctx.font = '900 52px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = 'rgba(58,6,6,.9)';
+    ctx.strokeText('×' + P.combo, 0, 0);
+    const g2 = ctx.createLinearGradient(0, -48, 0, 10);
+    g2.addColorStop(0, '#fff6c2');
+    g2.addColorStop(0.55, '#ffc531');
+    g2.addColorStop(1, '#ff3b2b');
+    ctx.fillStyle = g2;
+    ctx.fillText('×' + P.combo, 0, 0);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  /* ---------- 操作提示 ---------- */
+  if(G.mode === 'play') drawHintBar();
+
+  /* ---------- GO! ---------- */
+  if(G.bannerT > 0){
+    const p = 1 - G.bannerT/1.2;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, G.bannerT*2.6);
+    ctx.translate(W*0.5 + p*140, 250);
+    ctx.rotate(-0.10);
+    // 速度线
+    ctx.fillStyle = 'rgba(255,212,59,.22)';
+    for(let i=0;i<3;i++){
+      rr(-128 - i*16, -18 + i*14, 96, 8, 4);
+    }
+    ctx.font = '900 82px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.lineWidth = 14; ctx.strokeStyle = '#7a1010';
+    ctx.strokeText('GO!', -52, 24);
+    const gg = ctx.createLinearGradient(0, -56, 0, 24);
+    gg.addColorStop(0, '#fff6b0');
+    gg.addColorStop(1, '#ffb01f');
+    ctx.fillStyle = gg;
+    ctx.fillText('GO!', -52, 24);
+    ctx.restore();
+  }
+
+  /* ---------- 濒死警示 ---------- */
+  if(P.hp / P.maxHp < 0.28 && !P.dead){
+    const a = 0.16 + Math.sin(nowMs()*6)*0.09;
+    const rg = ctx.createRadialGradient(W/2, H/2, H*0.38, W/2, H/2, H*0.86);
+    rg.addColorStop(0, 'rgba(220,40,40,0)');
+    rg.addColorStop(1, 'rgba(220,40,40,' + a.toFixed(3) + ')');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
+}
+
+/* ============================================================
+   主循环
+   ============================================================ */
+function update(dt){
+  if(G.mode !== 'play'){ updateFx(dt); updateCamera(dt); return; }
+
+  if(G.hitstop > 0){ G.hitstop -= dt; updateFx(dt); return; }
+
+  updatePlayer(dt);
+  updateEnemies(dt);
+  updateProps(dt);
+  updateFx(dt);
+  updateCamera(dt);
+  checkEncounters();
+  checkClear();
+
+  // 关卡终点
+  if(G.stage.enc.every(e => e.done) && P.x > G.stage.len - 150){
+    stageClear();
+  }
+}
+
+function updateCamera(dt){
+  const target = clamp(P.x - W*0.42, 0, Math.max(0, G.stage.len - W));
+  G.camX = lerp(G.camX, target, Math.min(1, dt*6));
+}
+
+function render(){
+  ctx.setTransform(K,0,0,K,0,0);
+  ctx.clearRect(0,0,W,H);
+
+  const sh = G.shake;
+  ctx.save();
+  if(sh > 0.3) ctx.translate(rand(-sh,sh), rand(-sh,sh));
+
+  drawBG();
+
+  // 世界坐标 → 屏幕
+  ctx.save();
+  ctx.translate(-G.camX, 0);
+
+  // 道具（在角色后面）
+  for(const pr of G.props){
+    if(pr.held) continue;
+    shadow(pr.x, pr.y, 20);
+    drawProp(pr);
+  }
+
+  // 角色按 y 排序
+  const actors = [];
+  if(!P.dead || P.st === 'dead') actors.push({y:P.y, draw:()=>{ shadow(P.x,P.y,42); drawRageChar(); }});
+  for(const e of G.enemies){
+    if(e.st === 'dead') continue;
+    const fn = e.type === 'wilbur' ? drawWilbur : (e.type === 'boss' ? drawBoss : drawKid);
+    actors.push({y:e.y, draw:()=>{
+      if(e.z > 0){
+        ctx.fillStyle = 'rgba(0,0,0,.16)';
+        ctx.beginPath(); ctx.ellipse(e.x, e.y, 26, 9, 0, 0, Math.PI*2); ctx.fill();
+      } else shadow(e.x, e.y, e.type === 'wilbur' || e.type === 'boss' ? 44 : 26);
+      fn(e);
+    }});
+  }
+  actors.sort((a,b)=> a.y - b.y);
+  for(const a of actors) a.draw();
+
+  drawFx();
+  ctx.restore();
+
+  // 全屏白闪
+  if(G.flash > 0){
+    ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.6, G.flash) + ')';
+    ctx.fillRect(0,0,W,H);
+  }
+  ctx.restore();
+
+  if(G.mode !== 'title') drawHUD();
+
+  // 暗角
+  const vg = ctx.createRadialGradient(W/2,H/2,H*0.45,W/2,H/2,H*0.95);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.5)');
+  ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
+}
+
+/* ============================================================
+   流程
+   ============================================================ */
+function hideScreens(){
+  $title.classList.add('hide');
+  $clear.classList.add('hide');
+  $over.classList.add('hide');
+}
+
+function startGame(){
+  ensureAudio();
+  G.score = 0; G.kills = 0;
+  startStage(0);
+}
+
+function stageClear(){
+  G.mode = 'clear';
+  $clearSub.textContent = 'STAGE ' + (G.stageIdx+1) + ' CLEAR';
+  $clearName.textContent = G.stage.name;
+  document.getElementById('nextBtn').textContent = '继续';
+  $clear.classList.remove('hide');
+  sfxGo();
+}
+
+function nextStage(){
+  if(G.stageIdx + 1 >= STAGES.length){
+    // 通关
+    G.mode = 'clear';
+    $clearSub.textContent = 'ALL CLEAR';
+    $clearName.textContent = '这条街被你打完了';
+    document.getElementById('nextBtn').textContent = '再来一轮';
+    $clear.classList.remove('hide');
+    return;
+  }
+  startStage(G.stageIdx + 1);
+}
+
+function gameOver(){
+  G.mode = 'over';
+  $overStats.innerHTML =
+    '<div class="stat"><div class="k">得分</div><div class="v">' + G.score + '</div></div>' +
+    '<div class="stat"><div class="k">击倒</div><div class="v">' + G.kills + '</div></div>' +
+    '<div class="stat"><div class="k">关卡</div><div class="v">' + (G.stageIdx+1) + '</div></div>';
+  $over.classList.remove('hide');
+}
+
+function retry(){
+  startStage(G.stageIdx);
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('nextBtn').addEventListener('click', ()=>{
+  if(G.stageIdx + 1 >= STAGES.length){ startGame(); } else nextStage();
+});
+document.getElementById('retryBtn').addEventListener('click', retry);
+
+/* ============================================================
+   启动
+   ============================================================ */
+let lastT = 0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  if(!lastT) lastT = ts;
+  const dt = Math.min(0.05, (ts - lastT)/1000);
+  lastT = ts;
+  update(dt);
+  render();
+}
+
+resize();
+G.stage = STAGES[0];
+G.props = STAGES[0].props.map(p => makeProp(p.type, p.x, p.y));
+requestAnimationFrame(frame);
+
+// 暴露给自动化测试
+window.__G = G; window.__P = P;
+
+})();
+</script>
+</body>
+</html>

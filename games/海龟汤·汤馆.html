@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>汤馆 · 海龟汤主持台 v0.4</title>
+<style>
+  :root{
+    --paper:#f3ecdd; --paper-2:#faf6ec;
+    --ink:#221d17; --ink-2:#5a5044; --line:#d8cdb6;
+    --red:#a8392c; --green:#3f6d52; --amber:#a8802a; --purple:#5c4a73;
+    --shadow:0 10px 30px rgba(46,36,22,.12);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--ink); line-height:1.6;
+    background:radial-gradient(1200px 600px at 15% -10%, #fffaf0 0%, transparent 60%),
+               radial-gradient(900px 500px at 95% 0%, #f7efe1 0%, transparent 55%), var(--paper);
+    min-height:100vh; padding:22px 16px 120px;
+  }
+  .wrap{max-width:900px;margin:0 auto}
+  header.top{display:flex;align-items:baseline;gap:12px;margin-bottom:6px;flex-wrap:wrap}
+  header.top h1{font-size:22px;margin:0;letter-spacing:.12em;font-weight:600}
+  header.top .sub{font-size:12px;color:var(--ink-2);letter-spacing:.06em}
+  header.top .ver{margin-left:auto;font-size:11px;color:var(--ink-2);border:1px solid var(--line);padding:2px 8px;border-radius:20px}
+  .hint-line{font-size:12.5px;color:var(--ink-2);line-height:1.8;margin:10px 0 16px}
+
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .chip{border:1px solid var(--line);background:transparent;color:var(--ink);padding:6px 13px;border-radius:999px;font-size:13px;cursor:pointer;transition:.18s}
+  .chip:hover{border-color:var(--ink-2)}
+  .chip.on{background:var(--ink);color:#fbf6ea;border-color:var(--ink)}
+  .chip.ghost{margin-left:auto;border-style:dashed}
+  .chip.plain{border-style:solid;color:var(--ink-2);font-size:12px}
+
+  .progress{display:flex;align-items:center;gap:10px;margin-bottom:16px;font-size:12px;color:var(--ink-2)}
+  .progress .bar{flex:1;height:5px;background:#e4dac6;border-radius:3px;overflow:hidden}
+  .progress .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a9a7a,#b6803a);transition:width .4s}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(256px,1fr));gap:14px}
+  .card{position:relative;background:var(--paper-2);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;cursor:pointer;box-shadow:0 3px 0 rgba(60,45,25,.05);transition:transform .18s,box-shadow .18s,border-color .18s}
+  .card:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:#c3b696}
+  .card .num{position:absolute;right:14px;top:12px;font-size:11px;color:#a89a80;letter-spacing:.1em}
+  .card h3{margin:4px 0 8px;font-size:16px;font-weight:600;padding-right:34px}
+  .card .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .badge{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid transparent;font-weight:400;white-space:nowrap}
+  .b-清汤{background:#e8f0e9;color:#2f5b40;border-color:#c4d8c9}
+  .b-甜汤{background:#f7ecd9;color:#8a6524;border-color:#e6d0a9}
+  .b-红汤{background:#f6e3e0;color:#8f2f26;border-color:#e5c0ba}
+  .b-黑汤{background:#e3e3e3;color:#2b2b2b;border-color:#bdbdbd}
+  .b-王八汤{background:#eae6f2;color:#4e3f66;border-color:#cfc5de}
+  .mood{font-size:11px;padding:2px 7px;border-radius:6px;background:#efe9db;color:#7a6b4e}
+  .stars{font-size:11px;color:var(--amber);letter-spacing:1px}
+  .card p{margin:0;font-size:12.5px;color:var(--ink-2);line-height:1.75;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .played{position:absolute;right:12px;bottom:10px;font-size:10.5px;color:#9d9078;letter-spacing:.08em}
+  .played b{color:var(--red);font-weight:600}
+
+  #play{display:none}
+  .pbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .back{border:1px solid var(--line);background:transparent;color:var(--ink-2);border-radius:10px;padding:6px 11px;font-size:12.5px;cursor:pointer}
+  .back:hover{color:var(--ink)}
+  .ptitle{font-size:16px;font-weight:600}
+  .clock{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .time{font-variant-numeric:tabular-nums;font-size:18px;font-weight:600;letter-spacing:.04em}
+  .time.warn{color:var(--red)}
+  .pause{border:1px solid var(--line);background:transparent;border-radius:9px;padding:4px 9px;font-size:12px;cursor:pointer;color:var(--ink-2)}
+
+  .stage{background:rgba(255,255,255,.35);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12px;color:var(--ink-2);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .stage b{color:var(--ink)}
+  .pbarbg{flex:1;min-width:110px;height:4px;background:#e4dac6;border-radius:3px;overflow:hidden}
+  .pbarfill{height:100%;width:0;background:linear-gradient(90deg,#8a9a7a,#b6803a);transition:width 1s linear}
+
+  .surface{margin:16px 0;background:var(--paper-2);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;padding:22px;box-shadow:var(--shadow);position:relative}
+  .surface .tag{position:absolute;right:16px;top:14px;font-size:10.5px;color:#a89a80;letter-spacing:.14em}
+  .surface .lbl{font-size:11px;color:#9a8a6d;letter-spacing:.24em;margin-bottom:12px}
+  .surface .txt{font-size:17px;line-height:1.95;letter-spacing:.02em}
+  .warnbar{margin:-4px 0 14px;padding:9px 13px;border:1px solid #d6c9ad;background:#fbf3e2;border-radius:9px;font-size:12px;color:#7a6236;line-height:1.75}
+  .warnbar b{color:#8a5a20}
+
+  .stats{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin:4px 0 14px}
+  .stats span b{color:var(--ink);font-size:13px}
+
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .panel{background:rgba(255,255,255,.42);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:96px}
+  .panel h4{margin:0 0 8px;font-size:11.5px;letter-spacing:.16em;color:#8b7c60;font-weight:600}
+  .panel ul{margin:0;padding-left:16px}
+  .panel li{font-size:12.5px;line-height:1.8;color:var(--ink-2)}
+  .panel .empty{font-size:12px;color:#a89a80}
+  .panel.ok h4{color:var(--green)}
+  .panel.no h4{color:var(--red)}
+
+  .logbox{margin-top:12px;background:rgba(255,255,255,.3);border:1px solid var(--line);border-radius:12px;padding:10px 14px;max-height:230px;overflow:auto}
+  .logbox h4{margin:0 0 8px;font-size:11.5px;letter-spacing:.16em;color:#8b7c60;display:flex;align-items:center;gap:8px}
+  .logbox h4 button{margin-left:auto;border:1px solid var(--line);background:#fffdf7;border-radius:8px;font-size:11px;padding:3px 9px;cursor:pointer;color:var(--ink-2)}
+  .logline{display:flex;gap:8px;font-size:12.5px;line-height:1.8;color:var(--ink-2);border-bottom:1px dashed #e2d8c5;padding:4px 0}
+  .logline:last-child{border:0}
+  .v{flex:none;font-size:10.5px;padding:1px 7px;border-radius:6px;align-self:flex-start;margin-top:4px;letter-spacing:.06em}
+  .v-是{background:#e4efe6;color:#2f5b40}
+  .v-不是{background:#f6e4e1;color:#8f2f26}
+  .v-无关{background:#ece7dc;color:#6b6051}
+  .v-部分{background:#f6efd9;color:#876a1e}
+
+  .host{margin-top:14px;border:1px dashed #c6b795;border-radius:12px;background:#fffaf0;overflow:hidden}
+  .host-h{display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer;user-select:none}
+  .host-h b{font-size:12.5px;letter-spacing:.12em}
+  .host-h span{font-size:11.5px;color:#9a8a6d}
+  .host-h .arrow{margin-left:auto;font-size:12px;color:#9a8a6d}
+  .host-body{padding:0 14px 16px;display:none}
+  .host-body.open{display:block}
+  .host .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .hintbtn{border:1px solid #d9cdb2;background:#fff;border-radius:9px;padding:7px 11px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+  .hintbtn:disabled{opacity:.42;cursor:not-allowed}
+  .hintout{margin:2px 0 10px;padding:9px 11px;background:#fdf7e9;border-left:3px solid var(--amber);border-radius:6px;font-size:12.5px;line-height:1.8;color:#5c4c2a;display:none}
+  .hintout.show{display:block}
+  .host .keys{font-size:12.5px;line-height:1.95;color:var(--ink-2)}
+  .host .keys b{color:var(--ink)}
+  .sec{font-size:11.5px;letter-spacing:.16em;color:#8b7c60;margin:14px 0 8px}
+  .answer-blur{filter:blur(5px);transition:filter .3s;cursor:pointer;user-select:none;font-size:13px;line-height:1.9;color:var(--ink);background:#fffdf5;border-radius:8px;padding:11px 13px}
+  .answer-blur.clear{filter:none}
+
+  .dock{display:none;position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(243,236,221,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+  .dock-inner{max-width:900px;margin:0 auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .qinput{flex:1;min-width:170px;border:1px solid var(--line);background:#fffdf6;border-radius:10px;padding:9px 12px;font-size:13px;color:var(--ink);outline:none;font-family:inherit}
+  .qinput:focus{border-color:#b3a486}
+  .vbtn{border-radius:10px;border:1px solid var(--line);background:#fffdf7;color:var(--ink);padding:9px 13px;font-size:13px;cursor:pointer;transition:.15s;white-space:nowrap}
+  .vbtn:hover{transform:translateY(-1px)}
+  .vbtn.y{border-color:#b7cfbe;background:#eef6f0;color:#2c5a3e}
+  .vbtn.n{border-color:#e3c0ba;background:#fbeeeb;color:#8f2f26}
+  .vbtn.i{border-color:#ddd5c3;background:#f4f0e6;color:#6b6051}
+  .vbtn.p{border-color:#e2d3a8;background:#fbf5e2;color:#876a1e}
+  .vbtn.rev{border-color:#c4abab;background:#f3e3e3;color:#7d2a2a}
+
+  .modal{position:fixed;inset:0;background:rgba(30,24,16,.55);z-index:50;display:none;align-items:center;justify-content:center;padding:18px}
+  .modal.show{display:flex}
+  .sheet{width:min(660px,100%);max-height:86vh;overflow:auto;background:var(--paper-2);border-radius:16px;padding:24px 24px 20px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+  .sheet .kicker{font-size:11px;letter-spacing:.24em;color:#9a8a6d;margin-bottom:8px}
+  .sheet h2{margin:0 0 6px;font-size:19px}
+  .sheet .ans{font-size:14.5px;line-height:2;color:var(--ink);background:#fffdf5;border-left:3px solid var(--green);padding:12px 14px;border-radius:8px;margin:12px 0 16px}
+  .sheet .pf{font-size:12.5px;line-height:1.85;color:var(--ink-2);margin:0 0 6px;padding-left:12px;border-left:2px solid #e6dcc7}
+  .grade{display:flex;align-items:center;gap:14px;margin:16px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fffdf5}
+  .grade .big{font-size:30px;font-weight:700;color:var(--red);line-height:1}
+  .grade .txt{font-size:12px;color:var(--ink-2);line-height:1.8}
+  .sheet .btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .sheet .btns button{flex:1;min-width:110px;border-radius:10px;padding:11px;font-size:13.5px;cursor:pointer;border:1px solid var(--line);background:#fffdf7;color:var(--ink)}
+  .sheet .btns button.primary{background:var(--ink);color:#fbf6ea;border-color:var(--ink)}
+  .lvl-legend{font-size:12.5px;line-height:1.95;color:var(--ink-2);margin:6px 0 2px}
+  .lvl-legend div{margin-bottom:10px;padding-left:12px;border-left:2px solid #e6dcc7}
+  .lvl-legend b{color:var(--ink)}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:60;background:rgba(34,29,23,.9);color:#fbf6ea;font-size:12.5px;padding:8px 14px;border-radius:20px;opacity:0;transition:.22s;pointer-events:none}
+  .toast.show{opacity:1;bottom:104px}
+  @media (max-width:640px){
+    .cols{grid-template-columns:1fr}
+    .surface .txt{font-size:16px}
+    .vbtn{padding:8px 11px;font-size:12.5px}
+    .qinput{min-width:100%;order:-1}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>汤馆</h1>
+    <div class="sub">海龟汤 · 主持台</div>
+    <div class="ver">v0.4 · 93 题（含许二木精选 8）</div>
+  </header>
+
+  <main id="shelf">
+    <div class="hint-line">
+      玩法：主持人念出「汤面」，玩家只能问能用「是 / 不是 / 无关」回答的封闭问题；主持人依照真实汤底作答，永不说谎。卡住时给方向，不给事实。一局约定 20 分钟，揭底前先让玩家投票认输。
+    </div>
+
+    <div class="progress">
+      <span id="progTxt">已玩 0 / 23</span>
+      <div class="bar"><i id="progBar"></i></div>
+      <button class="chip plain" id="legendBtn">分级标准</button>
+    </div>
+
+    <div class="toolbar" id="filters">
+      <button class="chip on" data-f="全部">全部</button>
+      <button class="chip" data-f="清汤">清汤</button>
+      <button class="chip" data-f="甜汤">甜汤</button>
+      <button class="chip" data-f="红汤">红汤</button>
+      <button class="chip" data-f="黑汤">黑汤</button>
+      <button class="chip" data-f="王八汤">王八汤</button>
+      <button class="chip" data-f="许二木">许二木精选</button>
+      <button class="chip ghost" id="random">随机来一题</button>
+    </div>
+
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <main id="play">
+    <div class="pbar">
+      <button class="back" id="back">← 书架</button>
+      <div class="ptitle" id="ptitle"></div>
+      <div class="clock">
+        <span class="time" id="time">20:00</span>
+        <button class="pause" id="pause">暂停</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <b id="stageName">探索期</b><span id="stageTip">先圈范围：有人死吗？现实世界吗？</span>
+      <div class="pbarbg"><div class="pbarfill" id="pfill"></div></div>
+    </div>
+
+    <div class="warnbar" id="warnbar" style="display:none"></div>
+
+    <section class="surface">
+      <div class="tag">玩家可见</div>
+      <div class="lbl">汤 面</div>
+      <div class="txt" id="surfaceTxt"></div>
+    </section>
+
+    <div class="stats">
+      <span>提问 <b id="sQ">0</b></span>
+      <span>确认 <b id="sY">0</b></span>
+      <span>排除 <b id="sN">0</b></span>
+      <span>提示 <b id="sH">0</b></span>
+      <span>难度 <b id="sLv">—</b></span>
+    </div>
+
+    <div class="cols">
+      <div class="panel ok"><h4>已确认（是）</h4><ul id="factsY"></ul></div>
+      <div class="panel no"><h4>已排除（不是 / 无关）</h4><ul id="factsN"></ul></div>
+    </div>
+
+    <div class="logbox">
+      <h4>提问记录 · 复盘用 <button id="undo">撤回上一问</button></h4>
+      <div id="log"></div>
+    </div>
+
+    <div class="host">
+      <div class="host-h" id="hostToggle">
+        <b>主持台</b><span>汤底与提示，请确认玩家看不到屏幕</span>
+        <span class="arrow" id="hostArrow">▾</span>
+      </div>
+      <div class="host-body" id="hostBody">
+        <div class="sec">三级提示 · 按需给，给一级扣一次分</div>
+        <div class="row">
+          <button class="hintbtn" data-h="0">方向 L1</button>
+          <button class="hintbtn" data-h="1">范围 L2</button>
+          <button class="hintbtn" data-h="2">事实 L3</button>
+        </div>
+        <div class="hintout" id="hintOut0"></div>
+        <div class="hintout" id="hintOut1"></div>
+        <div class="hintout" id="hintOut2"></div>
+
+        <div class="sec">关键提问切口</div>
+        <div class="keys" id="axes"></div>
+
+        <div class="sec">汤底 · 点一下临时看清</div>
+        <div class="answer-blur" id="hostAnswer">汤底</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="dock" id="dock">
+  <div class="dock-inner">
+    <input class="qinput" id="qinput" placeholder="记录玩家的问题（可不填）" autocomplete="off">
+    <button class="vbtn y" data-v="是">是</button>
+    <button class="vbtn n" data-v="不是">不是</button>
+    <button class="vbtn i" data-v="无关">无关</button>
+    <button class="vbtn p" data-v="部分">是也不是</button>
+    <button class="vbtn rev" id="revealBtn">揭底</button>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <div class="kicker">汤 底 · 揭 晓</div>
+    <h2 id="mTitle"></h2>
+    <div class="ans" id="mAnswer"></div>
+    <div class="sec">玩家最常见的错解 · 判定时可直接否掉</div>
+    <div id="mPitfalls"></div>
+    <div class="grade">
+      <div class="big" id="mGrade">A</div>
+      <div class="txt" id="mGradeTxt"></div>
+    </div>
+    <div class="btns">
+      <button id="mCopy">复制复盘</button>
+      <button id="mNext">下一题</button>
+      <button class="primary" id="mBack">回书架</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="legendModal">
+  <div class="sheet">
+    <div class="kicker">分 级 标 准</div>
+    <h2>这碗汤属于哪一类</h2>
+    <div class="lvl-legend">
+      <div><b>清汤</b>　没有死亡，也没有血腥、恐怖元素，情节日常、平和。入门首选。</div>
+      <div><b>甜汤</b>　同样没有死亡，转折是善意的，读完心里暖。</div>
+      <div><b>红汤</b>　有死亡或谋杀、复仇。按调性再分：<b>惊悚</b>（人性之恶）、<b>悲情</b>（命运与错过）、<b>荒诞</b>（结局离谱但不恐怖）。</div>
+      <div><b>黑汤</b>　心理惊悚、超自然或囚禁类，读完会后背发凉。<b>本馆对黑汤一律标注预警，不建议未成年人单独玩。</b></div>
+      <div><b>王八汤</b>　不追求惊悚，反转是冷笑话或生活常识，用来热身。</div>
+    </div>
+    <div class="sec">本馆的两条原则</div>
+    <div class="lvl-legend">
+      <div>一、<b>分级看最重的那笔情节</b>，不看整体语气。有一具尸体就不能算清汤，结尾再暖也只能标「红汤 · 悲情」。</div>
+      <div>二、<b>不出血腥描写</b>。红汤写"死"，不写"怎么死"；黑汤写"怕"，不写"多惨"。分级是让玩家知情选择，不是审查。</div>
+    </div>
+    <div class="btns"><button class="primary" id="legendClose">知道了</button></div>
+  </div>
+</div>
+
+<div class="modal" id="warnModal">
+  <div class="sheet">
+    <div class="kicker">内 容 预 警</div>
+    <h2 id="wTitle"></h2>
+    <div class="ans" id="wText" style="border-left-color:#a8392c"></div>
+    <div class="btns">
+      <button id="wCancel">换一题</button>
+      <button class="primary" id="wGo">我确认，开始</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PUZZLES = [
+  /* ---------------- 清汤 ---------------- */
+  {"id": "s001", "title": "浴缸里的报纸", "level": "清汤", "mood": "日常", "stars": 2, "deaths": 0, "gore": 0, "minutes": 8, "surface": "她出差前在浴缸里铺了一张报纸，拍照发给房东。回来后报纸中间有一圈水渍，她把报纸和照片一起交给了物业。", "answer": "楼上长期漏水，房东一直说是她家管道的问题。她用报纸做记录：水从上方滴下来会在纸上留下圆形水痕，位置、范围、时间都能对上，这才证明源头在楼上。", "axes": ["报纸的用途", "水从哪里来", "为什么拍照"], "hints": ["报纸不是用来读的。", "她在留证据。", "水是从上面来的。"], "pitfalls": ["她怕浴缸脏", "报纸用来吸味", "她在做手工"]},
+  {"id": "s004", "title": "深夜保姆", "level": "清汤", "mood": "职业", "stars": 3, "deaths": 0, "gore": 0, "minutes": 10, "surface": "她每天深夜才到雇主家，天亮前离开，三年来从没见过孩子醒着。", "answer": "她是夜班育儿嫂，专门负责夜里哄睡、喂夜奶。白天由另一位保姆照顾孩子，两人交接时孩子都在睡，所以她从没见过孩子醒着。", "axes": ["她的工作内容", "白天谁在照顾", "为什么见不到醒着的孩子"], "hints": ["她的班次在夜里。", "孩子白天由别人带。", "她只负责睡觉的那一段。"], "pitfalls": ["雇主不让她见孩子", "孩子生病了", "她是小偷"]},
+  {"id": "s005", "title": "三支笔", "level": "清汤", "mood": "职场", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "他每天上班带三支一模一样的笔，下班只剩一支，从不生气。", "answer": "他是小学老师。班上总有孩子忘带笔，他就把自己的笔借出去，借出去的基本回不来。他按每天的损耗备三支，已经习惯了。", "axes": ["他的职业", "笔去哪了", "为什么不生气"], "hints": ["他的工作对象是一群孩子。", "笔不是丢了，是送出去了。", "他早就知道会这样。"], "pitfalls": ["有人偷笔", "笔质量差", "他记性不好"]},
+  {"id": "s006", "title": "只洗一只碗", "level": "清汤", "mood": "细节", "stars": 4, "deaths": 0, "gore": 0, "minutes": 9, "surface": "他每顿饭后只洗一只碗，另一只总泡在水里，第二天才洗。", "answer": "他独居，另一只碗里泡着他的假牙。假牙要泡一整夜，碗只是容器，不是餐具。", "axes": ["为什么用两只碗", "另一只碗里是什么", "他的年纪"], "hints": ["那只碗不是用来吃饭的。", "和口腔有关。", "他年纪不小了。"], "pitfalls": ["他懒", "在泡豆子", "那是猫碗"]},
+  {"id": "s008", "title": "只开一条缝的窗", "level": "清汤", "mood": "宠物", "stars": 3, "deaths": 0, "gore": 0, "minutes": 8, "surface": "他家窗户装了限位器，只能开十厘米，他从不拆。", "answer": "他家养猫。这条缝是给猫白天进出用的；限位器是防止猫把窗子整个推开、从高楼掉下去。", "axes": ["窗为什么只开一点", "谁在用这条缝", "为什么不拆掉"], "hints": ["这条缝是给谁留的。", "家里有一位成员需要进出。", "拆了会出事。"], "pitfalls": ["怕进小偷", "窗户坏了", "为了省空调费"]},
+  {"id": "s010", "title": "不关机的手机", "level": "清汤", "mood": "职业", "stars": 3, "deaths": 0, "gore": 0, "minutes": 8, "surface": "他手机从不关机，充电线一直插着，屏幕停在一个聊天界面。", "answer": "他是急诊科医生，随时可能被叫回医院。那个界面是科室的急救群，消息一响他就得走。", "axes": ["他的职业", "为什么不能关机", "界面是什么"], "hints": ["有人随时可能找他。", "他的工作不能等。", "那是一个工作群。"], "pitfalls": ["他在谈恋爱", "手机坏了", "他怕黑"]},
+  {"id": "s011", "title": "旧自行车占位", "level": "清汤", "mood": "生活", "stars": 4, "deaths": 0, "gore": 0, "minutes": 10, "surface": "他每天先把一辆旧自行车搬到楼下车位，再开走自己的车；晚上回来再把自行车搬回楼道。", "answer": "小区车位不固定，先到先得。他用一辆报废自行车占住位置，防止别人停进来；车开走后位子还占着，晚上回来正好停。", "axes": ["自行车还能骑吗", "车位怎么分配", "为什么搬两次"], "hints": ["自行车不是交通工具。", "车位不固定。", "早晚各搬一次，是为了占住。"], "pitfalls": ["他锻炼身体", "车没地方放", "帮邻居看车"]},
+  {"id": "s012", "title": "空着的会议室", "level": "清汤", "mood": "职场", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "公司每周三下午都订着最大的会议室，屏幕上挂着视频会议，里面一个人也没有。", "answer": "那是和外地分公司的例会。会议室只留一块屏、一台机器做会场，参会的人都在各自工位上，所以房间是空的。", "axes": ["会在哪里开", "为什么房间空着", "谁订的"], "hints": ["会确实在开。", "人不在这个房间里。", "他们通过屏幕参会。"], "pitfalls": ["会取消了", "有人忘了退订", "这是占位"]},
+  {"id": "s013", "title": "样板间的家具", "level": "清汤", "mood": "空间", "stars": 4, "deaths": 0, "gore": 0, "minutes": 14, "surface": "她照着样板间买了一套家具，运回家发现全都放不下，尺寸差了一大截。", "answer": "样板间是缩尺样板间。为了让空间显得更大，开发商把家具、门、柜子都按比例做小了。她量的是真房子，买的是假尺寸。", "axes": ["家具差在哪", "样板间是真的吗", "她量过什么"], "hints": ["样板间和真房子不是一套。", "那里的家具也是道具。", "尺子没有骗她。"], "pitfalls": ["她量错了", "开发商发错货", "楼层不同"]},
+  {"id": "s015", "title": "十点睡觉", "level": "清汤", "mood": "作息", "stars": 3, "deaths": 0, "gore": 0, "minutes": 8, "surface": "他说自己每天十点睡觉，可体检报告显示他长期睡眠不足。", "answer": "他上夜班，说的十点是上午十点。他睡到下午两点就得起，满打满算四个小时，当然不够。", "axes": ["十点是哪个十点", "他的班次", "为什么睡不够"], "hints": ["这不是晚上的十点。", "他的工作和常人相反。", "他睡的时间很短。"], "pitfalls": ["他说谎", "他失眠", "体检报告错了"]},
+  {"id": "s016", "title": "落地还是同一天", "level": "清汤", "mood": "时间", "stars": 4, "deaths": 0, "gore": 0, "minutes": 10, "surface": "他十二月三十一号上午起飞，飞了十四个小时，落地时机场的日期牌还是十二月三十一号。", "answer": "他一路向西飞，跨过了国际日期变更线。飞行的十几个小时被时区倒退了回去，所以落地日期没有往前走。", "axes": ["飞行的方向", "日期为什么没变", "有没有跨过日界线"], "hints": ["他飞的方向很重要。", "时间被『还』回去了一部分。", "有一条线会让日期重来。"], "pitfalls": ["航班延误", "手表坏了", "他在原地绕圈"]},
+  {"id": "s018", "title": "电梯只到十八层", "level": "清汤", "mood": "建筑", "stars": 3, "deaths": 0, "gore": 0, "minutes": 8, "surface": "电梯里最高只有十八层的按钮，他每天按十八，然后爬一层楼梯。", "answer": "他住顶层的阁楼。那层是后来加建的，没在电梯里登记，电梯只到十八层，他每天多爬一层。", "axes": ["他住几层", "电梯为什么不到", "多出来的一层哪来的"], "hints": ["他住在最高处。", "电梯没有那一层。", "那一层是后来加的。"], "pitfalls": ["他锻炼身体", "电梯坏了", "他按错了"]},
+  {"id": "s022", "title": "很近却绕了半小时", "level": "清汤", "mood": "城市", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "导航显示目的地直线距离两百米，他开车绕了半小时才到。", "answer": "中间隔着一条河，最近的桥在三公里外。直线距离短，但没有直路，只能绕到桥上过河再绕回来。", "axes": ["中间隔了什么", "为什么不能直走", "桥在哪"], "hints": ["两点之间有一条不能穿过的线。", "车不能走直线。", "得绕到有桥的地方。"], "pitfalls": ["导航坏了", "堵车", "他开错方向"]},
+  {"id": "s025", "title": "替人排队", "level": "清汤", "mood": "城市", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "他每天早上六点来医院门口排队，排到最前面，却从不进诊室。", "answer": "他是替人排队的。社区里有几位老人挂不上号，他先来占位，等老人到了再把位置让出来，自己去上班。", "axes": ["他为什么排", "位置给谁", "他自己看病吗"], "hints": ["他不是病人。", "位置最后不是他用。", "他在帮一群人。"], "pitfalls": ["他是黄牛", "他排错了", "他在等人"]},
+  {"id": "s026", "title": "只开一次的车", "level": "清汤", "mood": "生活", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "他有一辆车，一年只开一次，其余时间都罩着车衣停在原地。", "answer": "那辆车只在每年清明开一次——回老家上坟。平时他坐地铁上班，车停着是为了那天不用借车、不用赶车。", "axes": ["车什么时候开", "为什么不常开", "那天去哪"], "hints": ["有一个固定的日子。", "那天他必须出远门。", "和祭扫有关。"], "pitfalls": ["车是收藏品", "他没驾照", "油价太贵"]},
+  {"id": "s029", "title": "半夜多扫一遍", "level": "清汤", "mood": "职场", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "写字楼的清洁工每天凌晨把同一层多扫一遍，主管知道，却从不拦她。", "answer": "那一层是公司的加班层。她把垃圾桶里没吃完的加班餐收走，把趴在桌上睡着的人叫醒——多扫一遍，是替他们留最后一点体面。", "axes": ["为什么多扫", "主管为什么不管", "那一层有什么不同"], "hints": ["那一层晚上有人。", "她做的事不在岗位职责里。", "和加班的人有关。"], "pitfalls": ["她偷懒", "有洁癖", "那层更脏"]},
+  {"id": "s032", "title": "夏天穿外套", "level": "清汤", "mood": "身体", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "三伏天他也穿一件薄外套，从不脱下，同事都以为他怕冷。", "answer": "他戴着胰岛素泵。管子从腹部连出来，泵别在腰上；外套是用来遮住管子和泵的，不是为了保暖。", "axes": ["外套遮什么", "他身体有什么状况", "为什么不能脱"], "hints": ["外套下面有东西。", "和血糖有关。", "他不想让人看见。"], "pitfalls": ["他体寒", "空调太冷", "他害羞"]},
+  {"id": "s033", "title": "夜里不开灯", "level": "清汤", "mood": "感官", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "他半夜起床从不开灯，却能准确走到厨房、倒水、再回床上，一步不差。", "answer": "他失明多年，家里的家具位置从没变过。他靠记忆和脚步数走，开灯对他没有意义。", "axes": ["他为什么不开灯", "他怎么认路", "家里变过布局吗"], "hints": ["灯对他没有帮助。", "他靠的是记忆。", "他看不见。"], "pitfalls": ["他怕吵醒人", "他省电", "他梦游"]},
+  {"id": "s035", "title": "只坐同一个座位", "level": "清汤", "mood": "习惯", "stars": 3, "deaths": 0, "gore": 0, "minutes": 8, "surface": "他看电影只坐第七排最靠边的位置，那场次满了，他宁可换影院也不换座。", "answer": "他有轻微幽闭恐惧，靠边座位离安全出口最近、起身不用挤过一排人。这习惯从一次影院停电后留下来。", "axes": ["为什么是那个位置", "他怕什么", "为什么不肯换"], "hints": ["他需要一条退路。", "和安全感有关。", "那个位置离门最近。"], "pitfalls": ["那是他的幸运座", "他提前买票", "视力不好"]},
+  {"id": "s036", "title": "每天擦一次相框", "level": "清汤", "mood": "记忆", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "他家玄关挂着一张全家福，每天出门前都要擦一遍，擦了十年。", "answer": "照片里有他父亲。父母在他十岁那年离婚，父亲收拾东西去了外地，这张是唯一一张全家都在的照片。他每天擦一遍，是出门前跟照片里的父亲说一声「我走了」。", "axes": ["照片里有谁", "为什么每天擦", "为什么是出门前"], "hints": ["照片上少了一个人。", "擦的不是灰。", "这是他的告别仪式。"], "pitfalls": ["他有洁癖", "相框容易落灰", "那是遗像"]},
+  {"id": "s038", "title": "听不见门铃", "level": "清汤", "mood": "身体", "stars": 3, "deaths": 0, "gore": 0, "minutes": 8, "surface": "他家门铃装了十年，从没响过；客人敲门他也听不见，可外卖从没送错过。", "answer": "他重度耳背，门铃的线早断了也没修。他跟常来的几家店约定：到了拍三下门框，震动他能感觉到。", "axes": ["门铃为什么没响", "他怎么知道有人来", "和谁有约定"], "hints": ["声音这条路不通。", "他靠别的方式感知。", "店家知道怎么通知他。"], "pitfalls": ["门铃坏了没人修", "他装了监控", "邻居帮他开门"]},
+  {"id": "s071", "title": "电梯里的镜子", "level": "清汤", "mood": "荒诞", "stars": 4, "deaths": 0, "gore": 0, "minutes": 10, "surface": "老楼加装电梯后，物业在轿厢里装了一面镜子，投诉立刻少了一半。", "answer": "镜子让人在等电梯时有事可做，主观等待时间变短；也让人下意识整理仪表、情绪更平和。这是电梯设计的常见做法。", "axes": ["镜子有什么用", "投诉为什么变少", "和心理有关吗"], "hints": ["镜子不是给人照的。", "它改变的是等人的感觉。", "等待变短了——只是感觉上。"], "pitfalls": ["为了美观", "为了监控", "为了通风"]},
+  {"id": "s072", "title": "楼道里的歌声", "level": "清汤", "mood": "荒诞", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "老人每晚在楼道里唱歌，唱两句停一停，再接着唱。", "answer": "楼道声控灯坏了，物业一直没修。他怕黑，唱一声让灯亮几秒，走两步再唱。", "axes": ["他为什么唱", "为什么断断续续", "和灯有关吗"], "hints": ["歌不是唱给人听的。", "楼道里的灯坏了。", "声音能让灯亮。"], "pitfalls": ["他练歌", "他怕寂寞", "他精神不好"]},
+  {"id": "s087", "title": "七点后的菜市场", "level": "清汤", "mood": "生活", "stars": 2, "deaths": 0, "gore": 0, "minutes": 7, "surface": "她每天七点以后才去菜市场，摊主都收摊了她才到。", "answer": "七点后是收摊时间，剩下的菜会打折。她一个人吃不了多少，捡当天的尾货，便宜一半，第二天早上吃掉。", "axes": ["为什么这么晚", "买什么菜", "省下什么"], "hints": ["她去的不是热闹的时候。", "价格会变。", "她只买当天吃的。"], "pitfalls": ["她下班晚", "她睡不着", "摊主约她"]},
+  {"id": "s088", "title": "不坐电梯的快递员", "level": "清汤", "mood": "职业", "stars": 2, "deaths": 0, "gore": 0, "minutes": 7, "surface": "这个快递员送这栋楼从不坐电梯，永远走楼梯，客户也没意见。", "answer": "他推的是大件推车，进不了轿厢；等货梯要十几分钟，爬楼反而更快。楼层不高，他干脆走楼梯。", "axes": ["为什么不坐电梯", "他送什么", "为什么客户不催"], "hints": ["他的车进不去。", "等电梯更慢。", "楼层不算高。"], "pitfalls": ["他怕电梯", "电梯坏了", "他锻炼"]},
+  /* ---------------- 甜汤 ---------------- */
+  {"id": "s039", "title": "不拆的快递", "level": "甜汤", "mood": "亲情", "stars": 4, "deaths": 0, "gore": 0, "minutes": 10, "surface": "他家堆着十几个没拆的快递，快递员每次来都只送不收。", "answer": "快递是儿子从外地寄来的。父子俩约好等他过年回来一起拆——他舍不得先拆，怕拆完了，那点盼头就没了。", "axes": ["谁寄的", "为什么不拆", "为什么不退"], "hints": ["寄件人他认识。", "他在等一个人。", "拆了就没盼头了。"], "pitfalls": ["他忘了", "里面是危险品", "他在囤货"]},
+  {"id": "s040", "title": "对着空椅子说话", "level": "甜汤", "mood": "亲情", "stars": 4, "deaths": 0, "gore": 0, "minutes": 10, "surface": "他每天进门都对着客厅那把空椅子说「我回来了」，说完才去做饭。", "answer": "那把椅子是他父亲的。父亲住进养老院后，他仍保留着进门打招呼的习惯——这句话还是说给父亲听的，只是人不在家。", "axes": ["椅子是谁的", "父亲在哪", "为什么还要说"], "hints": ["椅子上原来坐着一个人。", "那个人还活着，只是不住这儿。", "习惯没改。"], "pitfalls": ["他精神有问题", "父亲已经去世", "他在排练"]},
+  {"id": "s041", "title": "一直装着的儿童座椅", "level": "甜汤", "mood": "亲情", "stars": 4, "deaths": 0, "gore": 0, "minutes": 10, "surface": "他车上一直装着一个儿童安全座椅，可他从没接送过孩子。", "answer": "女儿判给了前妻，每两周来他这里过一个周末。座椅平时不拆，是为了周五下班能直接开去学校接她，不用再装一次。", "axes": ["孩子是谁的", "为什么平时也装着", "多久来一次"], "hints": ["孩子不常住他这儿。", "他定期去接。", "座椅是给周末准备的。"], "pitfalls": ["孩子去世了", "他做网约车", "座椅是二手的"]},
+  {"id": "s043", "title": "三点四十的闹钟", "level": "甜汤", "mood": "陪伴", "stars": 4, "deaths": 0, "gore": 0, "minutes": 9, "surface": "他每天定凌晨三点四十的闹钟，响了就起床，只为在门口站一会儿。", "answer": "妻子是护士，三点五十下夜班到家。他起来给她开门、把热好的饭端出来——闹钟定在她到家的前十分钟。", "axes": ["为什么是三点四十", "他在等谁", "为什么不睡到天亮"], "hints": ["这个时间有人要回家。", "他起来做一件小事。", "和夜班有关。"], "pitfalls": ["他失眠", "他要赶早班", "他梦游"]},
+  {"id": "s044", "title": "点给楼上的外卖", "level": "甜汤", "mood": "孝顺", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "他每天点两份外卖，一份写自己地址，一份写楼上。", "answer": "楼上住着他母亲，不会用手机点餐，也不肯让他花钱。他每天给母亲点一份，地址写楼上、备注写「邻居送的」，母亲才肯收。", "axes": ["两份给谁", "为什么不写自己地址", "母亲为什么肯收"], "hints": ["楼上住着一个人。", "她不会用手机点餐。", "她用了一个说法才肯收。"], "pitfalls": ["他饭量大", "楼上是他同事", "外卖送错了"]},
+  {"id": "s045", "title": "每天多买一份报纸", "level": "甜汤", "mood": "邻里", "stars": 3, "deaths": 0, "gore": 0, "minutes": 8, "surface": "他每天买两份报纸，一份自己看，一份塞进对门邻居的门缝。", "answer": "对门是位独居老人，腿脚不便很少出门，也看不清小字。他每天多买一份大字版晚报，塞进去，从不敲门。", "axes": ["第二份给谁", "为什么塞门缝", "为什么不敲门"], "hints": ["对门住着一位老人。", "她不出门买报。", "他不想让她欠人情。"], "pitfalls": ["他看两份", "帮人代购", "报纸丢了"]},
+  {"id": "s046", "title": "包里永远多一把伞", "level": "甜汤", "mood": "善意", "stars": 3, "deaths": 0, "gore": 0, "minutes": 8, "surface": "她包里永远多带一把伞，下雨就借给没带伞的同事，从不往回要。", "answer": "她年轻时在雨里等过一小时公交，没人肯分她半把伞。从那以后她包里常备一把折叠伞，借出去就当送了。", "axes": ["为什么多带", "伞借给谁", "为什么不收回"], "hints": ["她被雨困过。", "那把伞是给别人的。", "她不计较还不还。"], "pitfalls": ["她怕晒", "她卖伞", "她记性差"]},
+  {"id": "s047", "title": "门口的那份早餐", "level": "甜汤", "mood": "善意", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "早餐店老板每天多做一份豆浆油条，放在门口的凳子上。他从不收钱，也从不收走；下雨天还会多盖一层塑料袋。", "answer": "那是给每天清晨来扫街的环卫工的。她不好意思进店，老板就把早餐放门口；哪天她没来，他也不收，第二天换新的。", "axes": ["早餐给谁", "为什么不收钱", "为什么从不收走"], "hints": ["有个每天路过的人。", "她不进店。", "老板在照顾她的自尊。"], "pitfalls": ["给流浪猫", "给熟客预留", "他自己吃两份"]},
+  {"id": "s048", "title": "凌晨四点的灯", "level": "甜汤", "mood": "守望", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "他住一楼，每天晚上都把客厅的灯开到天亮。电费不便宜，他也从没忘过。", "answer": "对面楼里住着一位独居老人。她说过「看见楼下那盏灯亮着，就知道还有人在，就不怕」，他从此不再关灯。", "axes": ["灯给谁看", "为什么开整夜", "和谁有约定"], "hints": ["灯不是给自己用的。", "有人在夜里看这扇窗。", "一句随口的话，他当成了承诺。"], "pitfalls": ["怕小偷", "给妻子留灯", "他忘了关"]},
+  {"id": "s049", "title": "末班车多停的三分钟", "level": "甜汤", "mood": "善意", "stars": 4, "deaths": 0, "gore": 0, "minutes": 9, "surface": "末班公交每天在同一站多停三分钟，有乘客投诉过，公司一直没有改。", "answer": "那站旁边是医院，夜班护士常晚三分钟下班。司机和调度商量，末班车固定多等三分钟，等她上车；她调走之后，这个习惯也留着。", "axes": ["为什么多停", "等的是谁", "为什么公司不改"], "hints": ["这个时间是留给一个人的。", "旁边有一家医院。", "有人刚好晚三分钟。"], "pitfalls": ["司机抽烟", "车坏了", "等人上车投币"]},
+  {"id": "s050", "title": "多带的一把椅子", "level": "甜汤", "mood": "家庭", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "他家餐桌明明只坐三个人，却一直摆着四把椅子，来客人也不撤。", "answer": "第四个位置是留给小儿子的。小儿子在外地读书，每年只回来两次；椅子一直摆着，碗筷也一直备着。", "axes": ["第四把椅子是谁的", "为什么来客人也不撤", "那个人多久回来一次"], "hints": ["家里其实有四口人。", "有一个人常年不在。", "椅子是给他留的。"], "pitfalls": ["多买的", "备用椅", "老人习惯"]},
+  {"id": "s089", "title": "门口的月饼", "level": "甜汤", "mood": "邻里", "stars": 3, "deaths": 0, "gore": 0, "minutes": 8, "surface": "每年中秋他都买两盒月饼，一盒自己吃，一盒放在门口的鞋柜上。", "answer": "楼上的独居老人不肯收礼。他就把月饼放鞋柜上，说是「单位发的、吃不完，放这儿谁拿都行」——老人这才肯拿。", "axes": ["第二盒给谁", "为什么放鞋柜", "为什么这么说"], "hints": ["楼上住着一位老人。", "她不肯收别人的东西。", "他给了一个能接受的理由。"], "pitfalls": ["他爱吃月饼", "送错了", "给物业的"]},
+  {"id": "s090", "title": "院子里的树", "level": "甜汤", "mood": "亲情", "stars": 3, "deaths": 0, "gore": 0, "minutes": 9, "surface": "女儿出生那年他在院子里种了一棵树，此后每年女儿生日都给树拍一张照。", "answer": "树和女儿一起长。女儿出国后，他每年生日把树的照片发过去——树在长高，他也想让她看见家里还在原地等她。", "axes": ["为什么种树", "为什么每年拍照", "照片发给谁"], "hints": ["树和一个人同岁。", "照片是给远方的人看的。", "树替他留在家里。"], "pitfalls": ["他喜欢园艺", "记录季节", "卖树"]},
+  {"id": "s091", "title": "书柜里的旧书包", "level": "甜汤", "mood": "师生", "stars": 4, "deaths": 0, "gore": 0, "minutes": 10, "surface": "他书柜最上层放着一个破旧的小学书包，妻子几次想扔，他都不让。", "answer": "那是他教书第一年，一个辍学学生留下的。他后来找到那孩子，供他读完书；书包一直留着，提醒自己为什么当老师。", "axes": ["书包是谁的", "为什么不让扔", "那个人后来怎样"], "hints": ["书包不是他孩子的。", "和一个学生有关。", "那个人后来回来了。"], "pitfalls": ["他自己的书包", "学生忘拿的", "纪念品"]},
+  {"id": "s092", "title": "寄给十年后的信", "level": "甜汤", "mood": "期许", "stars": 2, "deaths": 0, "gore": 0, "minutes": 8, "surface": "她每年寄一封信给十年后的自己，邮票贴好，地址写的是同一个。", "answer": "她用的是慢递服务。信会在十年后寄到她手上，里面写的是当年的目标、担心的人、想成为的样子——她想知道自己走到了哪。", "axes": ["信寄给谁", "为什么要十年", "写了什么"], "hints": ["收信人是她自己。", "要等很久才到。", "内容是关于将来的。"], "pitfalls": ["她忘了寄", "写给朋友", "存银行"]},
+  {"id": "s093", "title": "永远空着的靠窗座", "level": "甜汤", "mood": "家庭", "stars": 3, "deaths": 0, "gore": 0, "minutes": 8, "surface": "他坐公交永远把靠窗的位置空着，自己坐外侧，有人要坐他就让。", "answer": "妻子晕车，必须坐靠窗。她加班赶不上这班车时，他仍把位置留着；有人要坐，他就让，但心里那个位置一直空着。", "axes": ["为什么留位置", "给谁留的", "为什么别人能坐"], "hints": ["那个位置是给固定的人。", "她常常赶不上。", "他留的是一种习惯。"], "pitfalls": ["他喜欢过道", "给老人让座", "怕晒"]},
+  /* ---------------- 红汤 ---------------- */
+  {"id": "s042", "title": "写了二十年的信", "level": "红汤", "mood": "思念", "stars": 4, "deaths": 1, "gore": 0, "minutes": 11, "surface": "她写了二十年信，一封都没寄出去，全锁在抽屉里。", "answer": "信是写给她去世的丈夫的。每年一封，写这一年家里发生了什么，写完收起来——像还在跟他说话，寄不寄都一样。", "axes": ["写给谁", "为什么不寄", "为什么写二十年"], "hints": ["收信人收不到了。", "她在维持一个习惯。", "这些信不是给别人看的。"], "pitfalls": ["她不敢寄", "邮票太贵", "那是日记"]},
+  {"id": "s051", "title": "回访电话", "level": "红汤", "mood": "惊悚", "stars": 5, "deaths": 1, "gore": 0, "minutes": 15, "surface": "理赔员按流程打电话回访，一个女人接了，说「他刚出门」。理赔员挂了电话就报了警。", "answer": "那份保单的被保险人三个月前已经死亡，理赔款也早已支付。电话里却有人说「他刚出门」——说明有人拿着死者的手机号，还在假装他活着，多半是为了继续骗保。", "axes": ["保单是谁的", "接电话的人是谁", "理赔员为什么报警"], "hints": ["这个人不该接电话。", "理赔早就结案了。", "有人在假装他还活着。"], "pitfalls": ["妻子不知道丈夫死了", "号码打错了", "那是语音信箱"], "warn": "含死亡与骗保设定（不描写手法）。"},
+  {"id": "s052", "title": "每月五号的汇款", "level": "红汤", "mood": "隐情", "stars": 4, "deaths": 0, "gore": 0, "minutes": 14, "surface": "他每月五号给一个陌生账户汇一笔钱，二十年没断，也从不留言。", "answer": "二十年前他弟弟替他顶了一桩事故的责任，被判了刑。这笔钱是他每月寄给弟弟的生活费，也是他始终没敢当面说的那句谢谢。", "axes": ["收款人是谁", "为什么是五号", "为什么从不留言"], "hints": ["收款人在一个不能自由外出的地方。", "他们之间有一笔旧账。", "他不敢写名字。"], "pitfalls": ["赡养费", "匿名捐款", "交房租"]},
+  {"id": "s053", "title": "退休那天改回的名字", "level": "红汤", "mood": "隐情", "stars": 4, "deaths": 1, "gore": 0, "minutes": 16, "surface": "他用了三十年的名字，在办退休那天被派出所更正了。", "answer": "他年轻时顶替同村一个病死的人读了中专，此后一直用对方的名字工作、结婚、领工资。退休要核户籍和学历，两条线对不上，才被查出来。", "axes": ["这个名字是谁的", "为什么要用别人的", "为什么现在才发现"], "hints": ["名字不是他的。", "这个名字的主人早就不在了。", "退休要核对证件。"], "pitfalls": ["他改过名", "那是艺名", "入赘改了姓"]},
+  {"id": "s054", "title": "同一班电梯", "level": "红汤", "mood": "惊悚", "stars": 4, "deaths": 0, "gore": 0, "minutes": 15, "surface": "她每天和同一个男人乘电梯，从不说话；那人搬走那天，她当天就退了租。", "answer": "那人住她对门，长期蹲守她的作息，还往她门缝里塞过东西。她一直知道，只是独居在外不敢声张；人一走，她立刻搬走。", "axes": ["那人住哪", "她为什么害怕", "为什么现在才搬"], "hints": ["他们住得非常近。", "她不是不认识他。", "她忍了很久，等到安全才走。"], "pitfalls": ["前男友纠缠", "同事", "邻居吵架"]},
+  {"id": "s055", "title": "上门的慰问", "level": "红汤", "mood": "惊悚", "stars": 4, "deaths": 1, "gore": 0, "minutes": 14, "surface": "事故之后，公司派人上门慰问，家属却报了警。", "answer": "公司根本没派人来。来人自称同事，却说不出死者的部门和工位，还反复问「家里一般什么时候没人」——他是来踩点的。", "axes": ["来人是谁", "哪句话露了馅", "为什么问家里有没有人"], "hints": ["他不是公司的人。", "他连死者的岗位都不知道。", "他关心的是房子什么时候空。"], "pitfalls": ["走错了门", "家属认错人", "公司流程有问题"]},
+  {"id": "s056", "title": "替班三年", "level": "红汤", "mood": "隐情", "stars": 4, "deaths": 1, "gore": 0, "minutes": 14, "surface": "同事替他上了三年夜班，他从没说过一句谢谢。", "answer": "那位同事三年前就去世了。他接下对方的班，把夜班的钱按月打给对方母亲，对外只说「我替他上」——他想谢的人，已经听不见了。", "axes": ["同事现在在哪", "工钱给了谁", "为什么不道谢"], "hints": ["那个人已经不在了。", "钱没有进他的口袋。", "他没机会说出口。"], "pitfalls": ["同事出国了", "同事升职了", "他忘了"]},
+  {"id": "s057", "title": "凌晨的打印机", "level": "红汤", "mood": "惊悚", "stars": 4, "deaths": 0, "gore": 0, "minutes": 15, "surface": "公司打印机每天凌晨自动打出一页名单，上面全是已经离职的人，白天没人承认是自己设置的。", "answer": "是被优化掉的技术员留下的定时任务。他走之前把它写进了打印队列，每天自动输出一页，源文件藏得很深，谁也找不到。", "axes": ["谁在打印", "名单上都是谁", "为什么没人承认"], "hints": ["机器自己在干活。", "名单上的人都走过。", "设置它的人也已经走了。"], "pitfalls": ["闹鬼", "新员工恶作剧", "系统乱码"]},
+  {"id": "s058", "title": "主桌的空位", "level": "红汤", "mood": "悲情", "stars": 4, "deaths": 1, "gore": 0, "minutes": 12, "surface": "婚宴主桌空着一个位置，碗筷摆得整整齐齐，没人坐，也没人收。", "answer": "新郎的父亲半年前去世。按当地规矩，红事也给逝者留一副碗筷，算是让他「在场」。", "axes": ["这个位置是谁的", "为什么还摆碗筷", "为什么没人收"], "hints": ["有一位该到的人没到。", "他来得比谁都早，只是不在了。", "这是规矩，不是疏忽。"], "pitfalls": ["客人没来", "座位排错了", "新郎迟到"]},
+  {"id": "s059", "title": "每年两碗面", "level": "红汤", "mood": "悲情", "stars": 4, "deaths": 1, "gore": 0, "minutes": 13, "surface": "每年同一天，他都去同一家面馆点两碗面，一碗一口不动，坐到打烊。", "answer": "那天是他和妻子第一次见面的日子。妻子走后，他每年照旧点两碗，把对面那碗摆好，坐到店里关门。", "axes": ["为什么点两碗", "为什么是这一天", "另一碗给谁"], "hints": ["这个日子对他很重要。", "对面本该坐着一个人。", "那个人来不了了。"], "pitfalls": ["他饭量大", "朋友放鸽子", "纪念开店"]},
+  {"id": "s060", "title": "耳边的呼噜声", "level": "红汤", "mood": "悲情", "stars": 4, "deaths": 1, "gore": 0, "minutes": 12, "surface": "他每晚戴着耳机睡，放的是一段呼噜声，音量很小。", "answer": "录音是他妻子的。她走后他整夜睡不着，只有听见这段呼噜，才觉得屋里还有第二个人。", "axes": ["录音是谁的", "为什么要听", "他为什么睡不着"], "hints": ["声音来自一个不在的人。", "这声音曾经让他睡得很好。", "他需要屋里有点动静。"], "pitfalls": ["他打呼", "助眠白噪音", "录给自己听"]},
+  {"id": "s061", "title": "不肯换的床垫", "level": "红汤", "mood": "悲情", "stars": 4, "deaths": 1, "gore": 0, "minutes": 13, "surface": "她十年没换过卧室的床垫，床单洗得很勤，床垫却怎么也不肯换。", "answer": "丈夫去世后，床垫他睡的那一侧还留着一个人形的凹陷。她怕换了，那点痕迹也没了，就真的只剩她一个人。", "axes": ["为什么不换床垫", "凹陷是怎么来的", "她在保留什么"], "hints": ["床垫上有一个人的形状。", "那个人不在了。", "她怕抹掉最后的痕迹。"], "pitfalls": ["她省钱", "床垫很贵", "她有洁癖"]},
+  {"id": "s062", "title": "不卖的房", "level": "红汤", "mood": "悲情", "stars": 4, "deaths": 1, "gore": 0, "minutes": 15, "surface": "整栋楼都签了拆迁协议，只剩他一户，开发商加价三倍，他还是不签。", "answer": "房子是母亲留下的。母亲临终前说，你爸当兵走了几十年，回来还要住这儿。他不签，是怕父亲哪天回来，找不到家。", "axes": ["他为什么不签", "房子是谁的", "他在等谁"], "hints": ["他不是为了钱。", "这房子有一个人在等。", "他等的人可能永远不会回来。"], "pitfalls": ["他想抬价", "他舍不得老房子", "手续没办好"]},
+  {"id": "s063", "title": "每周三的黑车", "level": "红汤", "mood": "悲情", "stars": 4, "deaths": 0, "gore": 0, "minutes": 14, "surface": "每周三下午，同一辆黑色轿车停在她家楼下，一小时就走，从没人下车。", "answer": "车里是她前夫。离婚后孩子判给了她，探视被限制；他只能每周三停在楼下，看孩子在阳台上玩一会儿。", "axes": ["车里是谁", "为什么不下车", "为什么固定周三"], "hints": ["车里的人不能上楼。", "他在看一个孩子。", "他在法律上被限制了。"], "pitfalls": ["跟踪者", "中介看房", "网约车等客"]},
+  {"id": "s064", "title": "每年一束白花", "level": "红汤", "mood": "复仇", "stars": 4, "deaths": 1, "gore": 0, "minutes": 16, "surface": "连续十年，每年同一天，他都会收到一束白花，没有卡片，寄件人一栏只写着两个字：你的。", "answer": "十年前的那天他酒后开车，撞死了一个女孩。女孩的母亲每年都在他「还活着的那一天」寄白花，提醒他：你欠着一条命。", "axes": ["寄件人是谁", "为什么选这一天", "白花代表什么"], "hints": ["这一天对他有特殊含义。", "寄件人和一个死去的人有关。", "白花不是祝福，是提醒。"], "pitfalls": ["旧情人的纪念", "他自己订的", "恶作剧"], "warn": "含交通肇事致死（不描写现场），情绪沉重。"},
+  {"id": "s065", "title": "超重的电梯", "level": "红汤", "mood": "惊悚", "stars": 4, "deaths": 1, "gore": 0, "minutes": 15, "surface": "电梯超重报警，他拖着行李箱走了出去，警报还在响。他愣了一下，又把箱子往里面推了推。", "answer": "箱子里装着一具尸体。他以为是自己的体重触发了警报，出去后警报没停，他才明白——要减掉的重量在箱子里。", "axes": ["超重是谁造成的", "箱子里是什么", "他为什么不走"], "hints": ["他以为问题出在自己身上。", "警报没停，说明减掉的还不够。", "箱子里有又重又不该被看见的东西。"], "pitfalls": ["电梯坏了", "箱子里是金属", "还有别人藏在电梯里"], "warn": "含藏尸设定（不描写细节），心理压迫感强。"},
+  {"id": "s066", "title": "不收租的房客", "level": "红汤", "mood": "惊悚", "stars": 5, "deaths": 1, "gore": 0, "minutes": 18, "surface": "他把空着的次卧租给陌生人，一分钱不收，只要求对方每天晚上把客厅的灯打开。", "answer": "他哥哥三个月前死在房里，他没敢报警。他需要有人住、有灯亮，才能继续对外说「我哥还住这儿」——也继续领哥哥的退休金。", "axes": ["为什么不收租", "为什么要开灯", "他哥在哪"], "hints": ["他要的不是房租。", "灯是给外人看的。", "他哥其实还在这个房子里。"], "pitfalls": ["他怕黑", "他做慈善", "找人看房"], "warn": "含死亡与冒领待遇设定（不描写手法）。"},
+  {"id": "s094", "title": "每年空出的椅子", "level": "红汤", "mood": "悲情", "stars": 4, "deaths": 1, "gore": 0, "minutes": 12, "surface": "同学聚会合影，年年都空出一把椅子，没人坐，也没人提。", "answer": "那把椅子是班主任的。他十年前去世，学生们约好每年留一个位置，谁也不去坐——这是他们纪念他的方式。", "axes": ["椅子给谁", "为什么没人提", "为什么年年留"], "hints": ["有一个人该来却没来。", "他不是同学。", "这是他们之间的约定。"], "pitfalls": ["有人缺席", "座位不够", "拍照的人"]},
+  {"id": "s095", "title": "全天开着的收音机", "level": "红汤", "mood": "悲情", "stars": 4, "deaths": 1, "gore": 0, "minutes": 12, "surface": "老人家里从早到晚开着收音机，声音不大，睡觉也不关。", "answer": "妻子生前每天听评书，声音一停她就睡不着。她走后，他把收音机一直开着——屋里有人说话，就像她还在旁边。", "axes": ["为什么一直开", "在放什么", "为什么睡觉也不关"], "hints": ["声音是给不在的人听的。", "节目是固定的。", "安静让他难受。"], "pitfalls": ["他耳背", "怕小偷", "忘了关"]},
+  {"id": "s096", "title": "无名碑前的擦拭", "level": "红汤", "mood": "隐情", "stars": 5, "deaths": 1, "gore": 0, "minutes": 16, "surface": "墓园里有一块没有名字的碑，每年清明都有人来擦，擦完就走，从不献花。", "answer": "碑下是一具多年无人认领的遗体。来擦碑的是当年办这个案子的老警察——案子一直没破，他每年来看一眼，也来提醒自己别放下。", "axes": ["碑下是谁", "谁在擦", "为什么不献花"], "hints": ["碑上没有名字。", "来的人不是家属。", "他在等一个结果。"], "pitfalls": ["家属不愿留名", "管理员打扫", "无主墓"]},
+  /* ---------------- 黑汤 ---------------- */
+  {"id": "s067", "title": "顶楼的脚步声", "level": "黑汤", "mood": "心理", "stars": 5, "deaths": 0, "gore": 0, "minutes": 18, "surface": "她住顶楼，楼上却每晚传来脚步声；她上去看，天台锁着，空无一人。", "answer": "有人住在天花板与天台之间的夹层。早年楼顶加建时留了一道通风口，那人从楼梯间翻进去，靠偷接的水电生活。", "axes": ["声音从哪来", "天台上有什么", "有没有人住在里面"], "hints": ["声音确实在头顶。", "天台不是空的。", "楼板之间还有一层。"], "pitfalls": ["楼上住户", "水箱响", "她幻听"], "warn": "黑汤 · 潜居题材。含被人窥视的压迫感，未成年人请勿单独玩。"},
+  {"id": "s068", "title": "多出来的碗", "level": "黑汤", "mood": "心理", "stars": 5, "deaths": 0, "gore": 0, "minutes": 16, "surface": "她独居，每次洗碗都发现多出一只，好像有人趁她不在吃过饭。", "answer": "她有解离性失忆。夜里另一重人格会起来吃东西，冰箱里的食物莫名变少、体重上升，都是这条线的痕迹。", "axes": ["谁在她不在时吃饭", "她为什么想不起来", "有什么旁证"], "hints": ["吃饭的人就是她自己。", "她有一部分记忆是空的。", "体重的变化就是证据。"], "pitfalls": ["邻居用了厨房", "老鼠", "她记错数量"], "warn": "黑汤 · 解离性失忆题材，心理压迫感强。"},
+  {"id": "s069", "title": "上锁的储藏间", "level": "黑汤", "mood": "心理", "stars": 5, "deaths": 1, "gore": 0, "minutes": 17, "surface": "租房时房东要求储藏间永远上锁，连他自己也不进去。", "answer": "里面是前一位租客留下的东西。那个人在房里失踪，案子至今没结，房东怕担责，把门锁了十几年。", "axes": ["里面是谁的东西", "房东为什么怕", "为什么连他也不进"], "hints": ["上一位租客没有搬走。", "房东在躲一件事。", "这不是防潮，是封存。"], "pitfalls": ["里面是杂物", "房东有秘密收藏", "怕租客乱放"], "warn": "黑汤 · 失踪案背景（不描写细节）。"},
+  {"id": "s070", "title": "镜子上的字", "level": "黑汤", "mood": "心理", "stars": 5, "deaths": 0, "gore": 0, "minutes": 16, "surface": "他每天早上在浴室镜子上看到一行字：「今天别出门」。字是他的笔迹，他完全不记得写过。", "answer": "他处于阿尔茨海默早期。夜里清醒的短暂时间，他会起来给自己留提醒——因为白天他会忘记自己不能独自外出。", "axes": ["字是谁写的", "为什么他不记得", "为什么不能出门"], "hints": ["写字的人就是他。", "他有一段记忆是断的。", "他在保护白天的自己。"], "pitfalls": ["有人进过浴室", "镜子有问题", "他做梦写的"], "warn": "黑汤 · 认知障碍题材，情绪压抑。"},
+  {"id": "s097", "title": "门缝下的信", "level": "黑汤", "mood": "心理", "stars": 5, "deaths": 0, "gore": 0, "minutes": 18, "surface": "她每天在门缝下捡到一封信，信里写着她前一天做过的事，字迹陌生，门外从没有人。", "answer": "信是楼上那个男人写的。他趁她上班时进过屋子，翻她的票据、看她扔掉的快递单，再把这些写成「记录」塞回来——他在告诉她：我一直在看。", "axes": ["信是谁写的", "他怎么知道她做过什么", "他为什么塞信"], "hints": ["写信的人进过这个屋子。", "他知道得太细了。", "这是警告，也是炫耀。"], "pitfalls": ["她自己写的", "快递员放的", "邻居小孩恶作剧"], "warn": "黑汤 · 入室窥视题材（不描写手法）。压迫感强，未成年人请勿单独玩。"},
+  {"id": "s101", "title": "第38张床", "level": "黑汤", "mood": "制度", "stars": 5, "deaths": 1, "gore": 0, "minutes": 18, "surface": "这家养老院每月按床位收 38 份费用，可院里只住了 37 位老人。院长知道，也从来不去更正。", "answer": "第 38 张床是一位去世老人的。她的儿子每月照旧缴费，说「床给我妈留着」；院里不去更正，是怕一改，就等于承认她真的不在了。", "axes": ["多出来的是哪张床", "费用谁在交", "院长为什么不更正"], "hints": ["多出来的不是活人。", "那笔钱一直有人付。", "不更正，是所有人默许的。"], "pitfalls": ["账目算错", "有老人刚入住", "床位统计含值班室"], "warn": "黑汤 · 涉及丧亲与自欺，情绪沉重。"},
+  {"id": "s102", "title": "每周三的隔壁", "level": "黑汤", "mood": "婚姻", "stars": 5, "deaths": 0, "gore": 0, "minutes": 18, "surface": "她家钥匙能打开隔壁的门。隔壁空了三年，屋里却干干净净，冰箱里总有新鲜的菜；她丈夫每周三都说去出差。", "answer": "隔壁是丈夫另外租下的房子。他每周三「出差」就住在隔壁，做饭、打扫、过日子；同一栋楼、同一层，隔着一道墙，她三年没发现。", "axes": ["隔壁真的空着吗", "新鲜的菜是谁买的", "丈夫周三在哪"], "hints": ["空置是别人告诉她的。", "屋子里的生活痕迹很新。", "那道墙两边住的是同一个人。"], "pitfalls": ["房东来打扫", "物业定期检查", "丈夫有钥匙帮人看房"], "warn": "黑汤 · 亲密关系欺骗题材。"},
+  {"id": "s103", "title": "母亲那部旧手机", "level": "黑汤", "mood": "记忆", "stars": 5, "deaths": 1, "gore": 0, "minutes": 16, "surface": "她用母亲留下的旧手机录自己夜里的梦话。回放时，前半段是她的声音，后半段变成另一个人的声音，说的是同一句话。", "answer": "旧手机存储快满，录音到一半自动播出了上一段没删的音频——那是母亲生前在这张床上录的。两个人在同一张床上，说过同一句梦话。", "axes": ["后半段是谁的声音", "为什么在同一部手机里", "为什么是同一句话"], "hints": ["手机不是新买的。", "旧文件没有被清理。", "这张床上睡过两个人。"], "pitfalls": ["她幻听", "手机坏了", "姐姐的声音"], "warn": "黑汤 · 丧亲与声音残留题材。"},
+  {"id": "s104", "title": "他给自己写的病历", "level": "黑汤", "mood": "隐情", "stars": 5, "deaths": 0, "gore": 0, "minutes": 17, "surface": "这家医院系统里有一份病历，病人从未入院，记录却每天更新：体温、用药、疼痛评分，一天不落。", "answer": "写病历的是本院一位医生，病人是他自己。他查出病后没有住院、没有告诉同事，只在系统里给自己建了一份档，每天照实记录——他要留下一条能被人看见的轨迹。", "axes": ["病人是谁", "谁在记录", "为什么不住院"], "hints": ["病历的书写风格很专业。", "这个人有能力给自己建档。", "他不想被任何人知道。"], "pitfalls": ["测试账号", "家属代记", "系统自动生成"], "warn": "黑汤 · 疾病与孤独题材，情绪压抑。"},
+  {"id": "s105", "title": "通讯录里那位同事", "level": "黑汤", "mood": "制度", "stars": 4, "deaths": 1, "gore": 0, "minutes": 16, "surface": "公司通讯录里有位员工，工位空着，工牌挂在椅背上，每月工资照发，从来没有人提过这件事。", "answer": "他两年前在出差途中去世。家属和公司谈好：保留工位和工牌，工资按月以抚恤的名义发给他妻子，直到孩子毕业。人事照办，同事也都装作没看见。", "axes": ["这个人还在职吗", "工资发给谁", "为什么没人提"], "hints": ["他不会再来了。", "钱确实每个月都出去。", "沉默是大家商量好的。"], "pitfalls": ["长期病假", "借调外地", "离职没办手续"], "warn": "黑汤 · 死亡与抚恤安排（不描写细节）。"},
+  {"id": "s106", "title": "闭馆后还在写的那本笔记", "level": "黑汤", "mood": "边缘", "stars": 4, "deaths": 0, "gore": 0, "minutes": 15, "surface": "图书馆每晚清场，管理员都发现三楼靠窗那桌摊着一本笔记，字迹每天往后多写一页。", "answer": "有位读者每天闭馆前躲进洗手间，等清场后出来接着写。他没有住处，把这张桌子当成书房——白天不敢占座，只在夜里用。", "axes": ["笔记是谁的", "他怎么留到闭馆后", "为什么只在夜里写"], "hints": ["清场时他还在楼里。", "他不希望被人看见。", "这里是他唯一能安静写字的地方。"], "pitfalls": ["管理员忘收", "监控拍到的是残影", "有人配了钥匙"], "warn": "黑汤 · 无家可归者题材，压抑但不含暴力。"},
+  /* ---------------- 王八汤 ---------------- */
+  {"id": "s077", "title": "不凉的热牛奶", "level": "王八汤", "mood": "搞笑", "stars": 2, "deaths": 0, "gore": 0, "minutes": 6, "surface": "桌上放着一杯热牛奶，过了很久都没有凉，也没有用保温杯装着。", "answer": "那是一杯画在纸上的热牛奶。", "axes": ["牛奶是什么做的", "桌子在哪", "真的热过吗"], "hints": ["它从来没有真的热过。", "考虑它存在的形式。", "看看这张桌子。"], "pitfalls": ["杯子特殊", "房间暖和", "一直加热"]},
+  {"id": "s078", "title": "再来一瓶", "level": "王八汤", "mood": "搞笑", "stars": 2, "deaths": 0, "gore": 0, "minutes": 8, "surface": "小明打开一瓶饮料，看到瓶盖里写着「再来一瓶」，他却哭了。", "answer": "他正在考场上，不会写「谢谢惠顾」的「惠」字，本想偷偷照瓶盖学一下，结果开出来的是「再来一瓶」。", "axes": ["他在哪", "为什么要看瓶盖", "为什么哭"], "hints": ["中奖不是坏事。", "他本来想看别的字。", "现场不能查字典。"], "pitfalls": ["喝不下了", "过期了", "瓶盖坏了"]},
+  {"id": "s079", "title": "冰箱里的盐", "level": "王八汤", "mood": "常识", "stars": 2, "deaths": 0, "gore": 0, "minutes": 6, "surface": "她把一袋盐放进冰箱，不是为了保鲜，也不是因为盐会坏。", "answer": "天气潮，盐受潮结成了块。放冰箱能让它保持干燥、重新松散。", "axes": ["盐出了什么问题", "冰箱起了什么作用", "和天气有关吗"], "hints": ["盐坏不了，但会变样。", "冰箱能除湿。", "想想梅雨季。"], "pitfalls": ["做腌菜", "怕生虫", "盐要冷藏"]},
+  {"id": "s080", "title": "找了一上午的眼镜", "level": "王八汤", "mood": "常识", "stars": 1, "deaths": 0, "gore": 0, "minutes": 5, "surface": "他花了一上午找眼镜，最后发现它一直在自己身上。", "answer": "眼镜就架在他鼻梁上。", "axes": ["眼镜在哪", "他怎么找的", "为什么看不见"], "hints": ["他找的时候也在用它。", "位置最高。", "照镜子本来能看见。"], "pitfalls": ["口袋里", "备用的", "孩子戴走了"]},
+  {"id": "s081", "title": "冰箱里的遥控器", "level": "王八汤", "mood": "生活", "stars": 2, "deaths": 0, "gore": 0, "minutes": 6, "surface": "她家的遥控器经常出现在冰箱里，每次都要找半天。", "answer": "她习惯边看剧边拿酸奶，顺手就把遥控器放在冷藏层，拿了酸奶就忘了。她后来在冰箱门贴了一张便签。", "axes": ["遥控器怎么进去的", "她当时在做什么", "为什么反复发生"], "hints": ["她不是故意放的。", "和吃东西有关。", "手上有两样东西。"], "pitfalls": ["孩子藏起来了", "冰箱有磁性", "遥控器坏了"]},
+  {"id": "s082", "title": "两只不一样的袜子", "level": "王八汤", "mood": "生活", "stars": 2, "deaths": 0, "gore": 0, "minutes": 6, "surface": "他每天穿两只不同颜色的袜子出门，同事都习惯了。", "answer": "他是红绿色盲，从小分不清这两只的颜色；索性把所有袜子买成同一款不同色，抓到哪只穿哪只。", "axes": ["他为什么穿错", "他分得清吗", "为什么不改"], "hints": ["他不是邋遢。", "他看不出区别。", "他干脆放弃了配对。"], "pitfalls": ["袜子丢了", "他赶时间", "新潮流"]},
+  {"id": "s083", "title": "给猫开的电视", "level": "王八汤", "mood": "宠物", "stars": 2, "deaths": 0, "gore": 0, "minutes": 6, "surface": "他出门上班前总把电视打开，家里只有一只猫。", "answer": "猫怕安静，独处时会拆家、嚎叫。电视的人声能让它安静下来，他出门就开一档谈话节目。", "axes": ["电视给谁看", "为什么必须开着", "不开会怎样"], "hints": ["观众不是人。", "家里有一只动物。", "安静会让它不安。"], "pitfalls": ["防小偷", "忘了关", "录节目"]},
+  {"id": "s084", "title": "放在厨房的闹钟", "level": "王八汤", "mood": "生活", "stars": 1, "deaths": 0, "gore": 0, "minutes": 6, "surface": "他的闹钟不放在床头，放在厨房，每天早上响得整栋楼都听得见。", "answer": "放床头他会按掉继续睡。放厨房就必须起床走过去关，走到那儿人也醒了。", "axes": ["为什么不放床头", "他为什么起不来", "走一趟有什么作用"], "hints": ["他需要被迫下床。", "声音越远越有效。", "走过去就醒了。"], "pitfalls": ["他怕吵邻居", "厨房信号好", "卧室没插座"]},
+  {"id": "s085", "title": "用筷子吃薯片", "level": "王八汤", "mood": "生活", "stars": 1, "deaths": 0, "gore": 0, "minutes": 5, "surface": "他吃薯片从来不用手，用筷子，一片一片夹。", "answer": "他要一边打字一边吃，手上不能沾油；用筷子夹，键盘和鼠标都不会脏。", "axes": ["为什么用筷子", "他在做什么", "怕弄脏什么"], "hints": ["他手上有别的事。", "油会留下痕迹。", "他不想擦手。"], "pitfalls": ["讲究", "减肥", "筷子好用"]},
+  {"id": "s086", "title": "冰箱里的手机", "level": "王八汤", "mood": "搞笑", "stars": 2, "deaths": 0, "gore": 0, "minutes": 6, "surface": "他把手机放进冷冻室，两分钟后又拿出来，反复好几次。", "answer": "手机玩久了发烫、卡顿，他把手机冷冻降温；怕结露进水，只放两分钟。", "axes": ["为什么放冷冻", "为什么只放两分钟", "手机出了什么问题"], "hints": ["不是保鲜。", "机器太热了。", "放久了会坏。"], "pitfalls": ["给手机消毒", "测试电池", "冻住屏幕"]},
+  {"id": "s098", "title": "倒着撕的日历", "level": "王八汤", "mood": "生活", "stars": 2, "deaths": 0, "gore": 0, "minutes": 6, "surface": "他每天从日历的最后一页往前撕，撕得整整齐齐。", "answer": "那是倒计时日历，印着「距退休还有 xxx 天」。他从最后一天往前撕，撕一张就少一天。", "axes": ["为什么从后往前", "日历上印了什么", "他在数什么"], "hints": ["这不是普通日历。", "数字在减少。", "他快退休了。"], "pitfalls": ["他放反了", "强迫症", "孩子撕的"]},
+  {"id": "s099", "title": "每天只买一颗鸡蛋", "level": "王八汤", "mood": "生活", "stars": 1, "deaths": 0, "gore": 0, "minutes": 5, "surface": "他每天只买一颗鸡蛋，多一颗都不买。", "answer": "他一个人住，每天早餐就吃一颗，放久了会坏。楼下就是便利店，顺路买一颗最新鲜的。", "axes": ["为什么只买一颗", "他几个人住", "为什么不囤"], "hints": ["他只吃一颗。", "家里只有他。", "店在楼下。"], "pitfalls": ["他没钱", "鸡蛋涨价", "他在减肥"]},
+  {"id": "s100", "title": "两个手机", "level": "王八汤", "mood": "生活", "stars": 2, "deaths": 0, "gore": 0, "minutes": 6, "surface": "他随身带两部手机，其中一部从不接电话，只用来拍照。", "answer": "那部旧手机当行车记录仪和相机用：镜头好、电池废了，插在车上一路录，也能随时拍现场——工作要留证据。", "axes": ["第二部做什么", "为什么不接电话", "为什么不用新手机拍"], "hints": ["第二部不是通讯工具。", "它是固定在车上的。", "他要留证据。"], "pitfalls": ["工作号", "备用机", "给家人用"]},
+  /* ------------- 许二木精选（外部作品，仅自用研习） ------------- */
+  {"id": "xs01", "title": "牧场", "level": "黑汤", "mood": "变格", "stars": 5, "deaths": 1, "gore": 1, "minutes": 15, "surface": "妈妈去世了，留给我一个荒废已久的牧场。第二天牧场里不知道从哪来了一只鸡，第三天又多了一头牛，第四天又多了一只羊。我很诧异，接下来一个月牧场多了很多动物。我终于明白怎么回事了，于是我做了一个疯狂的决定，结果第二天牧场里多出来一个年轻人，看到她后我疯了。", "answer": "牧场有个规矩：晚上吃了什么动物的肉，第二天牧场就会出现那种动物。我想复活妈妈，吃下了她的骨灰；第二天出现的女人和我长得一模一样——我是妈妈做的复制人，她借此让自己以另一种方式活下去。", "axes": ["牧场里的动物从哪来", "我为什么做那个决定", "多出来的女人是谁"], "hints": ["牧场的动物不是买来的。", "规律和我晚上吃的东西有关。", "我想复活的不是动物，是一个「人」。"], "pitfalls": ["邻居送的", "牧场本来就有", "妈妈没死"], "warn": "变格 · 复制人题材，含摄食骨灰（不描写过程）。", "src": "许二木", "closure": "高"},
+  {"id": "xs02", "title": "柜中的孩子", "level": "黑汤", "mood": "变格", "stars": 5, "deaths": 0, "gore": 0, "minutes": 18, "surface": "深夜我家衣柜传来窸窣声，我壮着胆子打开柜门，里面有个孩子冲我笑：「妈妈，你找到我了。」我吓坏了，让他立刻离开。他哭了，一直叫我妈妈；仔细看，他和我前夫确实有几分相似。可我自从几年前流产后就没有生育能力，也离了婚。他说他还有一个双胞胎弟弟，还叫出了我和前夫的名字，带哭腔问我：「你真不记得我了吗？」", "answer": "八年前地球轨迹偏移，与平行世界交错，一个孕妇腹中的胎儿偏移到了平行世界同位体的腹中。她以为自己流产，家庭因此破碎；另一个世界的「她」则以为生了双胞胎，家庭美满。八年后偏移被校正，两个世界强行恢复平行，孩子被留在了这一边。", "axes": ["孩子是从哪来的", "我为什么「流产」", "双胞胎弟弟在哪"], "hints": ["这个孩子知道太多你的事。", "你的「流产」可能不是流产。", "曾经有过一次不属于这个世界的错位。"], "pitfalls": ["前夫再婚生的孩子", "私生子", "邻居走错门"], "warn": "变格 · 平行世界题材。", "src": "许二木", "closure": "中高"},
+  {"id": "xs03", "title": "宿舍", "level": "黑汤", "mood": "循环", "stars": 5, "deaths": 1, "gore": 1, "minutes": 16, "surface": "老大在宿舍门口吃冰棍，老三刚吃完饭，在远处探头看着我们。封寝了，我准备睡觉，朦胧中我听见老五一声惨叫。", "answer": "我是个登山客，正困在一座没有人能活着出去的雪山。帐篷外有两具「我」的尸体：一具被冰锥贯穿喉咙，一具陷在雪里只露出头、嘴角带着进食过的血迹。我怎么也逃不出去，最后失温冻死在帐篷里；弥留之际听见的「老五的惨叫」，是下一个我被困进来时发出的声音。", "axes": ["「宿舍」到底是什么地方", "为什么有人惨叫", "帐篷外的尸体是谁"], "hints": ["这不是宿舍。", "这里没有出口。", "惨叫来自刚刚进来的人。"], "pitfalls": ["室友恶作剧", "学校封寝", "他做梦"], "warn": "变格 · 循环题材，含死亡（不描写过程）。", "src": "许二木", "closure": "高"},
+  {"id": "xs04", "title": "世界法则·一封信", "level": "黑汤", "mood": "规则怪谈", "stars": 5, "deaths": 0, "gore": 0, "minutes": 25, "surface": "【世界法则】1. 这是一个正常的世界。2. 如果你看到晚上没有星星，请立刻睡觉。3. 请相信自己，随意做自己想做的人生。\n【一封信】1. 当你看到这封信的时候，我已经死了。2. 这个世界不太正常。3. 当天空没有星星时，我看到了…… 4. 上面为什么会有字？5. 也许只有这样……写好之后请重新把信埋回土里。", "answer": "人类被外星人俘获，脑中植入三条不可违抗的法则：不要怀疑这个世界、维修摄像头时不要被发现、不要怀疑自己的记忆。「星星」是摄像头。我违反了第二条，看到两个外星人在修机器，遭到追杀；于是写下这封信埋回土里，让被洗过记忆的「下一个我」读到它。第 4 句「上面为什么会有字」是真的困惑——上一个我根本没写完就被抓去洗了记忆。", "axes": ["这个世界是否正常", "星星是什么", "信是写给谁的"], "hints": ["法则本身就是最大的线索。", "星星不是星星。", "信是写给被洗过记忆的自己。"], "pitfalls": ["做梦", "恶作剧", "科幻小说"], "warn": "规则怪谈 · 记忆被清洗题材，分阶段公布法则更佳。", "src": "许二木", "closure": "中高"},
+  {"id": "xs05", "title": "妹妹的房间", "level": "红汤", "mood": "惊悚", "stars": 5, "deaths": 2, "gore": 2, "minutes": 18, "surface": "妹妹的房间传来很多球鞋摩擦地板的声音，房门虚掩着。我开门看了一眼，妹妹空洞的眼神正望着我。我急忙去叫保安，结果我死了。", "answer": "那天是妹妹的头七。我上坟时听见棺内有运动鞋摩擦的声音，挖开一看，棺盖被人打开过，里面全是老鼠，妹妹的遗体已被啃食。保安有恋尸癖，作案后没有把棺盖盖好；他怕事情败露，把我杀了。", "axes": ["声音从哪来", "棺材为什么是开的", "谁杀了我"], "hints": ["那不是房间。", "声音来自棺材里面。", "保安不是来帮忙的。"], "pitfalls": ["妹妹没死", "老鼠在房间里", "保安救人失败"], "warn": "红汤 · 含遗体损毁（不描写）。", "src": "许二木", "closure": "高"},
+  {"id": "xs06", "title": "保姆", "level": "红汤", "mood": "惊悚", "stars": 4, "deaths": 2, "gore": 1, "minutes": 16, "surface": "保姆已经一周没来了，但我还是觉得家里有人。可能是害怕，我每天都会掉头发、口臭。几天后，警方发现了我和保姆。", "answer": "我有梦游症。梦游时我杀死了保姆，把尸体扔进别墅水箱。尸体腐烂后头发顺着水管流下来，洗头时就像在掉发；喝的水、吃的饭都带着尸水味，所以口臭。几天后我梦游走到水箱前，失足掉了进去。", "axes": ["家里为什么像有人", "掉发和口臭从哪来", "警方在哪找到我们"], "hints": ["这不是错觉。", "和家里的水有关。", "他自己也不知道自己做了什么。"], "pitfalls": ["保姆请假", "他生病了", "小偷住进来了"], "warn": "红汤 · 含尸体与水箱（不描写）。", "src": "许二木", "closure": "高"},
+  {"id": "xs07", "title": "新人", "level": "红汤", "mood": "猎奇", "stars": 4, "deaths": 2, "gore": 3, "minutes": 20, "surface": "一对新人立台前，台下众人笑开颜。无法相拥惹人泣，近如咫尺难团圆。", "answer": "十九世纪欧洲的畸形展览：一对出国蜜月的新婚夫妻被截去四肢，分别装进花瓶立上展台。两人的头挨得很近，却永远无法相拥；其中一个当天就会被高价买走，此生再难相见。", "axes": ["「新人」是什么", "为什么无法相拥", "台下的人在笑什么"], "hints": ["这是一首描述展台的诗。", "他们不是站着，是被摆着。", "「团圆」对他们是件不可能的事。"], "pitfalls": ["夫妻吵架", "婚礼习俗", "雕像"], "warn": "红汤 · 含截肢与人体展览（不描写过程），血腥度较高。", "src": "许二木", "closure": "中高"},
+  {"id": "xs08", "title": "平行线 2", "level": "红汤", "mood": "悲情", "stars": 4, "deaths": 1, "gore": 0, "minutes": 22, "surface": "冰箱里码着三盒剩菜，最近一盒的日期是三天前。书房灯亮着，电脑光标停在最后一行，桌角压着一张心理咨询预约单，状态：未赴约。枕边手机一亮一灭，对话框里的文字删改数次，最终只发出一个「嗯」，手机滑落在床沿。次日傍晚，厨房台面上摆着一碗新炖的排骨汤，早已凉透，旁边压着一张纸条，只能看清最后两个字：「等你」。", "answer": "父亲经历过饥荒，习惯囤剩菜、舍不得开灯，那三盒是他备着过年一家团聚吃的，他没等到那天就离世了。心理咨询预约单是三百公里外的儿子寄回来的；父亲一生只会替人规划「安稳」，不懂怎么谈心。儿子反复删改，最后只回了一个「嗯」。排骨汤是父亲凌晨起来炖的，等孙子回来，汤凉透了，纸条被热气熏得只剩「等你」。", "axes": ["剩菜是谁囤的", "预约单是谁的", "这碗汤在等谁"], "hints": ["这是三个人各自的心事。", "写下「等你」的人已经不在了。", "汤是给一个还没回来的人。"], "pitfalls": ["夫妻冷战", "外卖剩的", "老人走失"], "warn": "红汤 · 丧亲与代际隔阂，情绪沉重。", "src": "许二木", "closure": "高"},
+];
+
+const TOTAL = 1200;
+const STORE_KEY = "haiguitang_v03_records";
+let cur = null, log = [], hintsUsed = 0, elapsed = 0, running = false, timerId = null, hostOpen = false, pending = null;
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+
+function getRecords(){ try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch(e){ return {}; } }
+function saveRecord(id, grade, score){
+  const r = getRecords();
+  const old = r[id];
+  const better = !old || "SABC".indexOf(grade) < "SABC".indexOf(old.best);
+  r[id] = { best: better ? grade : old.best, plays: (old ? old.plays : 0) + 1, last: score, date: new Date().toISOString().slice(0,10) };
+  localStorage.setItem(STORE_KEY, JSON.stringify(r));
+}
+
+let filter = "全部";
+function renderShelf(){
+  const rec = getRecords();
+  const list = PUZZLES.filter(p => filter === "全部" ? true : filter === "许二木" ? p.src === "许二木" : (p.level === filter && !p.src));
+  $("#grid").innerHTML = list.map(p => {
+    const idx = PUZZLES.indexOf(p) + 1;
+    const r = rec[p.id];
+    const meta = [
+      '<span class="badge b-' + p.level + '">' + p.level + '</span>',
+      (p.src ? '<span class="mood">许二木</span>' : ''),
+      '<span class="mood">' + p.mood + '</span>',
+      '<span class="stars">' + "★".repeat(p.stars) + "☆".repeat(5-p.stars) + '</span>',
+      '<span style="font-size:11px;color:#9a8a6d">' + p.minutes + ' 分钟' + (p.deaths ? ' · 死' + p.deaths : '') + '</span>'
+    ].join("");
+    return '<div class="card" data-id="' + p.id + '">' +
+      '<div class="num">No.' + String(idx).padStart(2,"0") + '</div>' +
+      '<div class="meta">' + meta + '</div>' +
+      '<h3>' + p.title + '</h3>' +
+      '<p>' + p.surface + '</p>' +
+      (r ? '<div class="played">玩过 ' + r.plays + ' 次 · 最佳 <b>' + r.best + '</b></div>' : '') +
+    '</div>';
+  }).join("");
+  $$(".card").forEach(c => c.onclick = () => request(c.dataset.id));
+
+  const played = Object.keys(rec).length;
+  $("#progTxt").textContent = "已玩 " + played + " / " + PUZZLES.length;
+  $("#progBar").style.width = (played / PUZZLES.length * 100) + "%";
+}
+$$("#filters .chip[data-f]").forEach(b => b.onclick = () => {
+  filter = b.dataset.f;
+  $$("#filters .chip[data-f]").forEach(x => x.classList.toggle("on", x === b));
+  renderShelf();
+});
+$("#random").onclick = () => {
+  const pool = PUZZLES.filter(p => filter === "全部" ? true : filter === "许二木" ? p.src === "许二木" : (p.level === filter && !p.src));
+  request(pool[Math.floor(Math.random()*pool.length)].id);
+};
+$("#legendBtn").onclick = () => $("#legendModal").classList.add("show");
+$("#legendClose").onclick = () => $("#legendModal").classList.remove("show");
+
+function request(id){
+  const p = PUZZLES.find(x => x.id === id);
+  if(p.warn){
+    pending = id;
+    $("#wTitle").textContent = p.title;
+    $("#wText").innerHTML = "【" + p.level + " · " + p.mood + "】" + p.warn +
+      "<br><br>死亡人数：" + p.deaths + "　血腥描写：" + (p.gore ? "有" : "无");
+    $("#warnModal").classList.add("show");
+  } else {
+    start(id);
+  }
+}
+$("#wCancel").onclick = () => { $("#warnModal").classList.remove("show"); pending = null; };
+$("#wGo").onclick = () => { $("#warnModal").classList.remove("show"); const id = pending; pending = null; if(id) start(id); };
+
+function start(id){
+  cur = PUZZLES.find(p => p.id === id);
+  log = []; hintsUsed = 0; elapsed = 0; running = true; hostOpen = false;
+  $("#shelf").style.display = "none";
+  $("#play").style.display = "block";
+  $("#dock").style.display = "block";
+  $("#ptitle").innerHTML = cur.title +
+    ' <span class="badge b-' + cur.level + '" style="margin-left:6px">' + cur.level + '</span>' +
+    ' <span class="mood">' + cur.mood + '</span>' +
+    ' <span class="stars">' + "★".repeat(cur.stars) + '</span>';
+  $("#surfaceTxt").textContent = cur.surface;
+  $("#hostAnswer").textContent = cur.answer;
+  $("#hostAnswer").classList.remove("clear");
+  $("#axes").innerHTML = cur.axes.map((a,i) => '<div>' + (i+1) + '. ' + a + '</div>').join("");
+  $$(".hintout").forEach((el,i) => { el.textContent = cur.hints[i]; el.classList.remove("show"); });
+  $$(".hintbtn").forEach(b => b.disabled = false);
+  $("#log").innerHTML = "";
+  $("#factsY").innerHTML = '<div class="empty">还没有确认任何事实</div>';
+  $("#factsN").innerHTML = '<div class="empty">还没有排除任何方向</div>';
+  $("#hostBody").classList.remove("open"); $("#hostArrow").textContent = "▾";
+  $("#pause").textContent = "暂停";
+  $("#qinput").value = "";
+  const wb = $("#warnbar");
+  if(cur.warn){ wb.style.display = "block"; wb.innerHTML = "<b>内容提示：</b>" + cur.warn; }
+  else if(cur.deaths){ wb.style.display = "block"; wb.innerHTML = "<b>内容提示：</b>本题涉及死亡 " + cur.deaths + " 人，无血腥描写。"; }
+  else { wb.style.display = "none"; }
+  renderAll();
+  clearInterval(timerId);
+  timerId = setInterval(tick, 1000);
+  window.scrollTo(0,0);
+}
+
+function backToShelf(){
+  clearInterval(timerId); running = false;
+  $("#play").style.display = "none";
+  $("#shelf").style.display = "block";
+  $("#dock").style.display = "none";
+  $("#modal").classList.remove("show");
+  renderShelf();
+}
+$("#back").onclick = backToShelf;
+$("#mBack").onclick = backToShelf;
+$("#mNext").onclick = () => {
+  $("#modal").classList.remove("show");
+  const i = PUZZLES.indexOf(cur);
+  request(PUZZLES[(i+1) % PUZZLES.length].id);
+};
+
+function tick(){
+  if(!running) return;
+  elapsed++;
+  renderTimer();
+  if(elapsed >= TOTAL){ running = false; $("#pause").textContent = "超时"; }
+}
+$("#pause").onclick = () => {
+  if(!cur) return;
+  running = !running;
+  $("#pause").textContent = running ? "暂停" : "继续";
+};
+function renderTimer(){
+  const left = Math.max(0, TOTAL - elapsed);
+  const m = Math.floor(left/60), s = left % 60;
+  const t = $("#time");
+  t.textContent = String(m).padStart(2,"0") + ":" + String(s).padStart(2,"0");
+  t.classList.toggle("warn", left <= 300);
+  $("#pfill").style.width = Math.min(100, (elapsed/TOTAL)*100) + "%";
+  let name = "探索期", tip = "先圈范围：有人死吗？是意外还是人为？故事在现实世界吗？";
+  if(elapsed >= 900){ name = "收尾期"; tip = "该收了：让大家用一句话说出答案，再投票认输。"; }
+  else if(elapsed >= 300){ name = "收敛期"; tip = "锚定最反常的那个细节，一次只验证一个假设。"; }
+  $("#stageName").textContent = name;
+  $("#stageTip").textContent = tip;
+}
+
+function verdict(v){
+  if(!cur) return;
+  const q = $("#qinput").value.trim() || "（主持人代记）";
+  log.push({q:q, v:v});
+  $("#qinput").value = "";
+  renderAll();
+  toast("记下了 · " + (v === "部分" ? "是也不是" : v));
+}
+$$(".vbtn").forEach(b => b.onclick = () => verdict(b.dataset.v));
+$("#undo").onclick = () => {
+  if(!log.length){ toast("没有可撤回的记录"); return; }
+  log.pop();
+  renderAll();
+  toast("已撤回上一问");
+};
+
+function renderAll(){ renderStats(); renderLog(); renderTimer(); }
+
+function renderStats(){
+  $("#sQ").textContent = log.length;
+  $("#sY").textContent = log.filter(l => l.v === "是").length;
+  $("#sN").textContent = log.filter(l => l.v !== "是").length;
+  $("#sH").textContent = hintsUsed;
+  $("#sLv").textContent = cur ? ("★".repeat(cur.stars) + "☆".repeat(5-cur.stars)) : "—";
+}
+
+function renderLog(){
+  const yes = log.filter(l => l.v === "是");
+  const no = log.filter(l => l.v !== "是");
+  $("#factsY").innerHTML = yes.length ? yes.map(l => '<li>' + l.q + '</li>').join("") : '<div class="empty">还没有确认任何事实</div>';
+  $("#factsN").innerHTML = no.length ? no.map(l => '<li><span style="color:#9a8a6d">[' + (l.v === "部分" ? "部分对" : l.v) + ']</span> ' + l.q + '</li>').join("") : '<div class="empty">还没有排除任何方向</div>';
+  $("#log").innerHTML = log.length
+    ? log.map((l,i) => '<div class="logline"><span class="v v-' + (l.v === "部分" ? "部分" : l.v) + '">' + (l.v === "部分" ? "是也不是" : l.v) + '</span><span>' + (i+1) + '. ' + l.q + '</span></div>').join("")
+    : '<div class="empty" style="font-size:12px;color:#a89a80">提问会记在这里，方便复盘</div>';
+}
+
+$("#hostToggle").onclick = () => {
+  hostOpen = !hostOpen;
+  $("#hostBody").classList.toggle("open", hostOpen);
+  $("#hostArrow").textContent = hostOpen ? "▴" : "▾";
+};
+$("#hostAnswer").onclick = () => $("#hostAnswer").classList.add("clear");
+
+$$(".hintbtn").forEach(b => b.onclick = () => {
+  const i = Number(b.dataset.h);
+  $("#hintOut" + i).classList.add("show");
+  hintsUsed++;
+  $$(".hintbtn").forEach((x,j) => { if(j <= i) x.disabled = true; });
+  renderStats();
+  toast("已给提示 · L" + (i+1));
+});
+
+function reveal(){
+  if(!cur) return;
+  const left = Math.max(0, TOTAL - elapsed);
+  const mm = Math.floor(elapsed/60), ss = elapsed % 60;
+  let score = 100 - hintsUsed*12 - Math.round((elapsed/TOTAL)*20);
+  score = Math.max(20, Math.min(100, score));
+  const grade = score >= 85 ? "S" : score >= 70 ? "A" : score >= 55 ? "B" : "C";
+  $("#mTitle").textContent = cur.title + "（" + cur.level + " · " + cur.mood + "）";
+  $("#mAnswer").textContent = cur.answer;
+  $("#mPitfalls").innerHTML = cur.pitfalls.map(p => '<div class="pf">· ' + p + '</div>').join("");
+  $("#mGrade").textContent = grade;
+  $("#mGradeTxt").innerHTML = "用时 <b>" + mm + "分" + ss + "秒</b>　剩余 <b>" + Math.floor(left/60) + "分" + (left%60) + "秒</b><br>" +
+    "提问 <b>" + log.length + "</b> 次　提示 <b>" + hintsUsed + "</b> 级　还原度 <b>" + score + "</b> 分";
+  $("#modal").classList.add("show");
+  saveRecord(cur.id, grade, score);
+  running = false;
+  $("#pause").textContent = "继续";
+}
+$("#revealBtn").onclick = reveal;
+
+$("#mCopy").onclick = async () => {
+  const mm = Math.floor(elapsed/60), ss = elapsed % 60;
+  const txt = "《" + cur.title + "》" + cur.level + "·" + cur.mood + "\n\n汤面：" + cur.surface +
+    "\n\n汤底：" + cur.answer +
+    "\n\n提问记录（" + log.length + " 条）：\n" + log.map((l,i) => (i+1) + ". " + l.q + " → " + (l.v === "部分" ? "是也不是" : l.v)).join("\n") +
+    "\n\n用时：" + mm + "分" + ss + "秒　提示：" + hintsUsed + " 级";
+  try {
+    await navigator.clipboard.writeText(txt);
+    toast("复盘已复制到剪贴板");
+  } catch(e){
+    const ta = document.createElement("textarea");
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("复盘已复制"); }
+    catch(err){ toast("当前环境不允许复制，请手动选取"); }
+    document.body.removeChild(ta);
+  }
+};
+
+document.addEventListener("keydown", e => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if(tag === "input" || tag === "textarea") return;
+  if($("#warnModal").classList.contains("show") || $("#legendModal").classList.contains("show")){
+    if(e.key === "Escape"){ $("#warnModal").classList.remove("show"); $("#legendModal").classList.remove("show"); pending = null; }
+    return;
+  }
+  if($("#modal").classList.contains("show")){
+    if(e.key === "Escape") $("#modal").classList.remove("show");
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if(k === "y") verdict("是");
+  if(k === "n") verdict("不是");
+  if(k === "i") verdict("无关");
+  if(k === "p") verdict("部分");
+  if(k === "h") $("#hostToggle").click();
+  if(k === "z") $("#undo").click();
+  if(k === "r") reveal();
+  if(k === " "){ e.preventDefault(); $("#pause").click(); }
+});
+
+let toastId = null;
+function toast(t){
+  const el = $("#toast");
+  el.textContent = t;
+  el.classList.add("show");
+  clearTimeout(toastId);
+  toastId = setTimeout(() => el.classList.remove("show"), 1500);
+}
+
+renderShelf();
+renderTimer();
+</script>
+</body>
+</html>

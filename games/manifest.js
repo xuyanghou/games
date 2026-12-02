@@ -1,72 +1,72 @@
 /* 自动生成，请勿手改 —— 运行 node scan.js 或双击「刷新游戏列表.bat」更新 */
 window.FISH_ARCADE_MANIFEST = {
-  "generatedAt": "2026-12-02T10:58:10.713Z",
+  "generatedAt": "2026-12-02T11:27:46.037Z",
   "games": [
     {
       "file": "code_artifact.html",
       "title": "夜市大排档：美食合成",
       "desc": "",
-      "size": 48715
+      "size": 50206
     },
     {
       "file": "lava_guardian_td.html",
       "title": "熔渣守卫 · 塔防",
       "desc": "",
-      "size": 50525
+      "size": 51671
     },
     {
       "file": "lingshe.html",
       "title": "灵蛇渡劫 · 修仙贪吃蛇",
       "desc": "",
-      "size": 24484
+      "size": 25347
     },
     {
       "file": "minefield_maze.html",
       "title": "雷区迷阵 · 扫雷",
       "desc": "",
-      "size": 12020
+      "size": 12353
     },
     {
       "file": "neon_bounce_breakout.html",
       "title": "霓虹弹跳 · 打砖块",
       "desc": "",
-      "size": 14958
+      "size": 15366
     },
     {
       "file": "neon_pulse_orbit.html",
       "title": "霓虹脉冲：轨道 | NEON PULSE: ORBIT",
       "desc": "",
-      "size": 45314
+      "size": 46709
     },
     {
       "file": "number_phantom_2048.html",
       "title": "数字幻方 · 2048",
       "desc": "",
-      "size": 11239
+      "size": 11549
     },
     {
       "file": "pixel_devourer_snake.html",
       "title": "像素吞噬者 · 贪吃蛇",
       "desc": "",
-      "size": 11778
+      "size": 12093
     },
     {
       "file": "prism_duel_pong.html",
       "title": "光盾对撞 · 双人乒乓",
       "desc": "",
-      "size": 29283
+      "size": 29964
     },
     {
       "file": "puppy_run.html",
       "title": "小狗快跑 - Puppy Run",
       "desc": "",
-      "size": 51608
+      "size": 53138
     },
     {
       "file": "rainbow_island_adventure.html",
       "title": "彩虹岛冒险 · 横版平台",
       "desc": "",
-      "size": 43083
+      "size": 44157
     },
     {
       "file": "saolei-3-v2.html",
@@ -84,43 +84,43 @@ window.FISH_ARCADE_MANIFEST = {
       "file": "star_grid_tactics.html",
       "title": "星际领地战 | Star Grid Tactics",
       "desc": "",
-      "size": 87049
+      "size": 88874
     },
     {
       "file": "starport_tactical_defense.html",
       "title": "星际港湾：战术防御 | STARPORT: TACTICAL DEFENSE",
       "desc": "",
-      "size": 78525
+      "size": 80671
     },
     {
       "file": "steel_assault_run_gun.html",
       "title": "钢铁突击 · 跑轰射击",
       "desc": "",
-      "size": 36040
+      "size": 37026
     },
     {
       "file": "super_mario.html",
       "title": "超级玛丽 · 十关版",
       "desc": "",
-      "size": 78281
+      "size": 80839
     },
     {
       "file": "thunder_fighter_shmup.html",
       "title": "雷霆战机 · 纵版空战",
       "desc": "",
-      "size": 29726
+      "size": 30528
     },
     {
       "file": "toon_delta_extract.html",
       "title": "卡通三角洲：搜打撤 | TOON DELTA: EXTRACT",
       "desc": "",
-      "size": 50297
+      "size": 51666
     },
     {
       "file": "xiuxian.html",
       "title": "修仙人生模拟器",
       "desc": "",
-      "size": 202492
+      "size": 206341
     },
     {
       "file": "找牛挑战.html",
@@ -133,6 +133,18 @@ window.FISH_ARCADE_MANIFEST = {
       "title": "死考 · 三千万考生",
       "desc": "",
       "size": 46803
+    },
+    {
+      "file": "海龟汤·汤馆.html",
+      "title": "汤馆 · 海龟汤主持台 v0.4",
+      "desc": "",
+      "size": 95670
+    },
+    {
+      "file": "狂扁小朋友.html",
+      "title": "狂扁小朋友 · Dad 'n Me 复刻",
+      "desc": "",
+      "size": 77067
     }
   ]
 };
