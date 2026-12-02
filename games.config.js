@@ -243,4 +243,25 @@ window.FISH_ARCADE_GAMES = [
         tone: 'cyan',
         scoreKey: null
     },
+	{
+    file: '海龟汤·汤馆.html',
+    title: '汤馆 · 海龟汤主持台',
+    en: 'Soup House · Lateral Thinking Puzzles',
+    icon: '🔍',
+    desc: '拿到一碗「汤面」，只能用是 / 不是 / 无关的封闭问题反复追问，靠线索拼凑出完整汤底：清汤日常平和，红汤惊悚悲情，提示分方向、范围、事实三层逐级给。一局 20 分钟倒计时，按推理表现评出 S/A/B/C，看你能啃下多少道题。',
+    tags: ['推理', '悬疑', '聚会'],
+    tone: 'amber',
+    scoreKey: 'haiguitang_v03_records'
+},
+{
+    file: '狂扁小朋友.html',
+    title: '狂扁小朋友',
+    en: "Dad 'n Me · Brawler Remake",
+    icon: '👊',
+    desc: '横版清关格斗复刻：沙滩、游乐场、弄堂、汽修厂一路打到底，拳打脚踢、抓人投掷、连招击飞，连击越狠得分越高，最后直面 Boss。没有存档，一口气通关看看你能撑到第几关。',
+    tags: ['动作', '格斗', '闯关'],
+    tone: 'red',
+    scoreKey: null
+}，
+
 ];
